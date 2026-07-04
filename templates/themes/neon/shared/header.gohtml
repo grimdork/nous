@@ -1,0 +1,43 @@
+{{define "header"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{.Title}} — {{.Site.Name}}</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/purecss@3.0.0/build/pure-min.css">
+<link rel="stylesheet" href="/main.css">
+<link rel="stylesheet" href="/content.css">
+{{if eq .PageType "page"}}<link rel="stylesheet" href="/page.css">{{end}}
+{{if eq .PageType "post"}}<link rel="stylesheet" href="/post.css">{{end}}
+{{if eq .PageType "blog"}}<link rel="stylesheet" href="/blog.css">{{end}}
+{{if eq .PageType "gallery"}}<link rel="stylesheet" href="/gallery.css">{{end}}
+{{if or (eq .PageType "category") (eq .PageType "categories")}}<link rel="stylesheet" href="/category.css">{{end}}
+<link rel="stylesheet" href="/theme.css">
+{{if or (eq .PageType "post") (eq .PageType "blog")}}<script src="https://unpkg.com/htmx.org@2.0.4"></script>{{end}}
+</head>
+<body>
+<header>
+  <div class="container">
+    <h1><a href="/">{{.Site.Name}}</a></h1>
+    {{if .NavbarWithItems}}
+    <nav>
+      {{range .NavbarWithItems}}
+        {{range .Items}}
+          <a href="{{.URL}}"{{if eq $.CurrentURL .URL}} class="active"{{end}}>{{.Label}}</a>
+        {{end}}
+      {{end}}
+      {{if .ShowCategoryNav}}
+      <span class="nav-cat"><a href="#"{{if or (eq $.PageType "category") (eq $.PageType "categories")}} class="active"{{end}}>Categories</a>
+        <div class="cat-dropdown">
+        {{range .CategoryNavItems}}
+          <a href="/category/{{.Slug}}/"{{if eq $.CurrentURL (printf "/category/%s/" .Slug)}} style="background:#f0f4ff;color:#1976d2"{{end}}>{{.Name}}</a>
+        {{end}}
+        </div>
+      </span>
+      {{end}}
+    </nav>
+    {{end}}
+  </div>
+</header>
+{{end}}

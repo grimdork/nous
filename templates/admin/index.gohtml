@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{.Title}} — Nous CMS</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/purecss@3.0.0/build/pure-min.css">
+<link rel="stylesheet" href="{{.AdminPath}}static/style.css">
+<link rel="stylesheet" href="{{.AdminPath}}static/quill.snow.css">
+<link rel="stylesheet" href="{{.AdminPath}}static/content.css">
+
+</head>
+<body>
+<div id="app">
+  <nav class="admin-nav">
+    <div class="nav-brand">Nous CMS</div>
+    <div class="nav-links">
+      <a href="#" data-view="dashboard" class="active">Dashboard</a>
+      <a href="#" data-view="pages">Pages</a>
+      <a href="#" data-view="posts">Posts</a>
+      <a href="#" data-view="media">Media</a>
+      <a href="#" data-view="themes">Themes</a>
+      <a href="#" data-view="users" id="nav-users" style="display:none">Users</a>
+      <a href="#" data-view="settings">Settings</a>
+      {{if .ShowSites}}<a href="#" data-view="sites">Sites</a>{{end}}
+    </div>
+    <div class="nav-user">
+      <span id="site-switcher"></span>
+      <span id="user-display"></span>
+      <a href="#" id="logout-link">Sign Out</a>
+    </div>
+  </nav>
+
+  <main class="admin-main">
+    <div id="view-container"></div>
+  </main>
+</div>
+
+<div id="modal-overlay" class="modal-overlay hidden" onclick="closeModal()">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3 id="modal-title"></h3>
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>window.AdminPath = '{{.AdminPath}}';
+window.ShowSites = {{.ShowSites}};</script>
+<script src="{{.AdminPath}}static/quill.min.js"></script>
+<script src="{{.AdminPath}}static/admin.js"></script>
+<script src="{{.AdminPath}}static/admin-pages.js"></script>
+<script src="{{.AdminPath}}static/admin-media.js"></script>
+<script src="{{.AdminPath}}static/admin-categories.js"></script>
+<script src="{{.AdminPath}}static/admin-tags.js"></script>
+<script src="{{.AdminPath}}static/admin-navbars.js"></script>
+<script src="{{.AdminPath}}static/admin-sites.js"></script>
+<script src="{{.AdminPath}}static/admin-users.js"></script>
+<script src="{{.AdminPath}}static/admin-settings.js"></script>
+<script src="{{.AdminPath}}static/admin-galleries.js"></script>
+<script src="{{.AdminPath}}static/admin-themes.js"></script>
+</body>
+</html>

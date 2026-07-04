@@ -1,0 +1,194 @@
+package handlers
+
+import (
+	"net/http"
+	"strconv"
+
+	"github.com/grimdork/nous/internal/models"
+)
+
+func (h *Handler) handleGalleries(w http.ResponseWriter, r *http.Request, idStr string, user *models.User) {
+	if !requireAdmin(w, user) {
+		return
+	}
+	siteID := h.getSiteID(r)
+
+	switch r.Method {
+	case "GET":
+		if idStr != "" {
+			id, _ := strconv.ParseInt(idStr, 10, 64)
+			g, err := h.db.GetGallery(id)
+			if err != nil {
+				notFound(w, "Gallery")
+				return
+			}
+			cats, _ := h.db.ListGalleryCategories(id)
+			writeJSON(w, http.StatusOK, map[string]any{"gallery": g, "categories": cats})
+			return
+		}
+		galleries, err := h.db.ListGalleries(siteID)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"galleries": galleries})
+
+	case "POST":
+		var body struct {
+			Title       string `json:"title"`
+			Slug        string `json:"slug"`
+			Description string `json:"description"`
+		}
+		if !decodeJSON(w, r, &body) {
+			return
+		}
+		if body.Title == "" {
+			badRequest(w, "Title is required")
+			return
+		}
+		g := &models.Gallery{
+			SiteID:      siteID,
+			Title:       body.Title,
+			Slug:        body.Slug,
+			Description: body.Description,
+		}
+		created, err := h.db.CreateGallery(g)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, map[string]any{"gallery": created})
+		h.triggerPublish(siteID)
+
+	case "PUT":
+		id, ok := parseID(w, idStr)
+		if !ok {
+			return
+		}
+		g, err := h.db.GetGallery(id)
+		if err != nil {
+			notFound(w, "Gallery")
+			return
+		}
+		var body struct {
+			Title       string `json:"title"`
+			Slug        string `json:"slug"`
+			Description string `json:"description"`
+			ThumbnailID *int64 `json:"thumbnail_id"`
+		}
+		if !decodeJSON(w, r, &body) {
+			return
+		}
+		if body.Title != "" {
+			g.Title = body.Title
+		}
+		if body.Slug != "" {
+			g.Slug = body.Slug
+		}
+		g.Description = body.Description
+		g.ThumbnailID = body.ThumbnailID
+		if err := h.db.UpdateGallery(g); err != nil {
+			serverError(w, err)
+			return
+		}
+		writeOK(w)
+		h.triggerPublish(siteID)
+
+	case "DELETE":
+		id, ok := parseID(w, idStr)
+		if !ok {
+			return
+		}
+		if err := h.db.DeleteGallery(id); err != nil {
+			serverError(w, err)
+			return
+		}
+		writeOK(w)
+		h.triggerPublish(siteID)
+
+	default:
+		methodNotAllowed(w)
+	}
+}
+
+func (h *Handler) handleGalleryMedia(w http.ResponseWriter, r *http.Request, idStr string, user *models.User) {
+	if !requireAdmin(w, user) {
+		return
+	}
+	siteID := h.getSiteID(r)
+	switch r.Method {
+	case "GET":
+		galleryID, _ := strconv.ParseInt(r.URL.Query().Get("gallery_id"), 10, 64)
+		if galleryID == 0 {
+			badRequest(w, "gallery_id required")
+			return
+		}
+		var categoryID *int64
+		if cid := r.URL.Query().Get("category_id"); cid != "" {
+			if v, err := strconv.ParseInt(cid, 10, 64); err == nil && v > 0 {
+				categoryID = &v
+			}
+		}
+		items, err := h.db.ListGalleryMedia(galleryID, categoryID)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"media": items})
+
+	case "POST":
+		mediaID, _ := strconv.ParseInt(r.URL.Query().Get("media_id"), 10, 64)
+		galleryID, _ := strconv.ParseInt(r.URL.Query().Get("gallery_id"), 10, 64)
+		var body struct {
+			GalleryID  int64  `json:"gallery_id"`
+			CategoryID *int64 `json:"category_id"`
+			MediaID    int64  `json:"media_id"`
+			SortOrder  int    `json:"sort_order"`
+			Caption    string `json:"caption"`
+		}
+		if !decodeJSON(w, r, &body) {
+			return
+		}
+		gid := body.GalleryID
+		if gid == 0 {
+			gid = galleryID
+		}
+		mid := body.MediaID
+		if mid == 0 {
+			mid = mediaID
+		}
+		if gid == 0 || mid == 0 {
+			badRequest(w, "gallery_id and media_id required")
+			return
+		}
+		gm := &models.GalleryMedia{
+			GalleryID:  gid,
+			CategoryID: body.CategoryID,
+			MediaID:    mid,
+			SortOrder:  body.SortOrder,
+			Caption:    body.Caption,
+		}
+		created, err := h.db.AddGalleryMedia(gm)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, map[string]any{"media": created})
+		h.triggerPublish(siteID)
+
+	case "DELETE":
+		id, ok := parseID(w, idStr)
+		if !ok {
+			return
+		}
+		if err := h.db.RemoveGalleryMedia(id); err != nil {
+			serverError(w, err)
+			return
+		}
+		writeOK(w)
+		h.triggerPublish(siteID)
+
+	default:
+		methodNotAllowed(w)
+	}
+}

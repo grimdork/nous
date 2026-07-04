@@ -1,0 +1,30 @@
+{{define "body"}}
+<div class="container">
+<main{{if .SidebarPos}}{{if eq .SidebarPos "left"}} class="sidebar-left"{{end}}{{end}}>
+  <div class="content">
+    <h1>{{.Title}}</h1>
+
+    {{if .Content}}
+    <div class="item-grid{{if eq $.CategoryColumns "3"}} cols-3{{else}} cols-2{{end}}">
+    {{range .Content}}
+      <a href="{{if .IsHome}}/{{else if .Path}}/{{.Path}}/{{else}}/{{.Slug}}/{{end}}" style="text-decoration:none;color:inherit">
+      <div class="item-card">
+        <h3>{{.Title}}</h3>
+        <div class="item-meta">
+          {{if .PublishedAt}}{{.PublishedAt.Format "Jan 2, 2006"}}{{end}}
+        </div>
+        <div class="item-desc">{{truncate .Content 150}}</div>
+      </div>
+      </a>
+    {{end}}
+    </div>
+    {{else}}
+    <div class="empty-state">No content in this category yet.</div>
+    {{end}}
+  </div>
+  {{if .HasSidebar}}
+    {{template "sidebar" .}}
+  {{end}}
+</main>
+</div>
+{{end}}

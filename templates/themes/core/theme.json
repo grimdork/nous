@@ -1,0 +1,39 @@
+{
+  "name": "core",
+  "title": "Core",
+  "version": "1.0.0",
+  "author": "grimdork",
+  "description": "The default clean theme for Nous.",
+
+  "components": {
+    "header": "shared/header.gohtml",
+    "footer": "shared/footer.gohtml",
+    "sidebar": "shared/sidebar.gohtml",
+    "sidebar-blog": "shared/sidebar-blog.gohtml"
+  },
+
+  "page_types": {
+    "page":             { "body": "page/body.gohtml" },
+    "post":             { "body": "post/body.gohtml" },
+    "gallery":          { "body": "gallery/body.gohtml" },
+    "gallery_grid":     { "body": "gallery/grid.gohtml" },
+    "gallery_masonry":  { "body": "gallery/masonry.gohtml" },
+    "gallery_slideshow": { "body": "gallery/slideshow.gohtml" },
+    "category":         { "body": "category/body.gohtml" },
+    "$blog_front":      { "body": "blog/body.gohtml" }
+  },
+
+  "css": ["main.css", "page.css", "blog.css", "post.css", "gallery.css", "category.css"],
+
+  "default_colors": {
+    "theme_color_primary": "#1976d2",
+    "theme_color_header_bg": "#1a1a2e",
+    "theme_color_header_text": "#ffffff",
+    "theme_color_bg": "#fafafa",
+    "theme_color_text": "#333333",
+    "theme_color_card_bg": "#ffffff",
+    "theme_color_border": "#dddddd",
+    "theme_color_muted": "#888888",
+    "theme_color_code_bg": "#f5f5f5"
+  }
+}

@@ -1,0 +1,253 @@
+package publisher
+
+import (
+	"fmt"
+	"html/template"
+	"log"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/grimdork/nous/internal/models"
+)
+
+type GalleryTemplateData struct {
+	models.Gallery
+	Categories []models.GalleryCategory
+	Media      []models.Media
+}
+
+func (p *Publisher) PublishSite(siteID int64) error {
+	outDir := filepath.Join(p.dir, "sites", fmt.Sprint(siteID), "public")
+	if err := os.MkdirAll(outDir, 0755); err != nil {
+		return fmt.Errorf("creating output directory: %w", err)
+	}
+
+	pages, err := p.db.ListPages(siteID, "", "published", 0, 1000)
+	if err != nil {
+		return fmt.Errorf("listing pages: %w", err)
+	}
+
+	for _, page := range pages {
+		if err := p.PublishPage(&page); err != nil {
+			return fmt.Errorf("publishing page %d: %w", page.ID, err)
+		}
+	}
+
+	if err := p.publishCSS(siteID); err != nil {
+		return fmt.Errorf("publishing CSS: %w", err)
+	}
+
+	if err := p.publishTheme(siteID); err != nil {
+		return fmt.Errorf("publishing theme: %w", err)
+	}
+
+	if err := p.publishBlogFront(siteID, pages); err != nil {
+		return fmt.Errorf("publishing blog front: %w", err)
+	}
+
+	if err := p.publishCategoryPages(siteID); err != nil {
+		return fmt.Errorf("publishing category pages: %w", err)
+	}
+
+	return nil
+}
+
+func (p *Publisher) PublishPage(page *models.Page) error {
+	siteID := page.SiteID
+	outDir := filepath.Join(p.dir, "sites", fmt.Sprint(siteID), "public")
+	if page.IsHome {
+	} else if page.Path != "" {
+		outDir = filepath.Join(outDir, page.Path)
+	} else {
+		slug := page.Slug
+		if slug == "" {
+			slug = "index"
+		}
+		outDir = filepath.Join(outDir, slug)
+	}
+	if err := os.MkdirAll(outDir, 0755); err != nil {
+		return fmt.Errorf("creating page output directory: %w", err)
+	}
+
+	var pageTypeKey string
+	switch page.Type {
+	case "page":
+		pageTypeKey = "page"
+	case "post":
+		pageTypeKey = "post"
+	case "gallery":
+		pageTypeKey = "gallery"
+	case "popup":
+		pageTypeKey = "popup"
+	default:
+		pageTypeKey = "page"
+	}
+
+	cats, err := p.db.GetPageCategories(page.ID)
+	if err != nil {
+		log.Printf("Error loading categories for page %d: %s", page.ID, err)
+	}
+	tags, err := p.db.GetPageTags(page.ID)
+	if err != nil {
+		log.Printf("Error loading tags for page %d: %s", page.ID, err)
+	}
+	author, err := p.db.GetUserByID(page.AuthorID)
+	if err != nil {
+		log.Printf("Error loading author %d for page %d: %s", page.AuthorID, page.ID, err)
+	}
+	site, err := p.db.GetSite(siteID)
+	if err != nil {
+		log.Printf("Error loading site %d for page %d: %s", siteID, page.ID, err)
+	}
+	settings, err := p.db.GetAllSettings(siteID)
+	if err != nil {
+		log.Printf("Error loading settings for site %d (page %d): %s", siteID, page.ID, err)
+	}
+
+	var galleryData *GalleryTemplateData
+	if page.Type == "gallery" && page.GalleryID != nil {
+		g, err := p.db.GetGallery(*page.GalleryID)
+		if err != nil {
+			log.Printf("Error loading gallery %d for page %d: %s", *page.GalleryID, page.ID, err)
+		} else {
+			galleryData = &GalleryTemplateData{Gallery: *g}
+			galleryData.Categories, err = p.db.ListGalleryCategories(g.ID)
+			if err != nil {
+				log.Printf("Error loading gallery categories for gallery %d: %s", g.ID, err)
+			}
+			gmItems, err := p.db.ListGalleryMedia(g.ID, nil)
+			if err != nil {
+				log.Printf("Error loading gallery media items for gallery %d: %s", g.ID, err)
+			} else {
+				var mediaIDs []int64
+				for _, gm := range gmItems {
+					mediaIDs = append(mediaIDs, gm.MediaID)
+				}
+				if len(mediaIDs) > 0 {
+					mediaList, err := p.db.ListMediaByIDs(mediaIDs)
+					if err != nil {
+						log.Printf("Error loading media for gallery %d: %s", g.ID, err)
+					} else {
+						galleryData.Media = mediaList
+					}
+				}
+			}
+			switch page.GalleryType {
+			case "masonry":
+				pageTypeKey = "gallery_masonry"
+			case "slideshow":
+				pageTypeKey = "gallery_slideshow"
+			default:
+				pageTypeKey = "gallery_grid"
+			}
+		}
+	}
+
+	authorName := author.DisplayName
+	if authorName == "" && author != nil {
+		authorName = author.Email
+	}
+
+	var navData []NavbarWithItems
+	if page.ShowNavbar {
+		navData = p.loadNavbars(siteID, page.Type)
+	}
+	sidebarData, err := p.db.ListSidebars(siteID)
+	if err != nil {
+		log.Printf("Error loading sidebars for site %d (page %d): %s", siteID, page.ID, err)
+	}
+
+	var currentURL string
+	if page.IsHome {
+		currentURL = "/"
+	} else if page.Path != "" {
+		currentURL = "/" + strings.Trim(page.Path, "/") + "/"
+	} else {
+		currentURL = "/" + page.Slug + "/"
+	}
+
+	data := map[string]any{
+		"Page":            page,
+		"PageType":        page.Type,
+		"Categories":      cats,
+		"Tags":            tags,
+		"Author":          authorName,
+		"Site":            site,
+		"Settings":        settings,
+		"NavbarWithItems": navData,
+		"Sidebars":        sidebarData,
+		"Content":         template.HTML(page.Content),
+		"Title":           page.Title,
+		"GalleryData":     galleryData,
+		"CurrentURL":      currentURL,
+	}
+
+	catNav := p.loadCategoryNav(siteID)
+	for k, v := range catNav {
+		data[k] = v
+	}
+
+	footerHTML, footerFilter := p.loadFooter(siteID)
+	data["SiteFooter"] = footerHTML
+	data["ShowFooter"] = footerHTML != "" && matchFooterType(footerFilter, page.Type)
+
+	sidebarMode := page.SidebarModeOrDefault()
+	if page.Type == "post" {
+		sidebarMode = "blog"
+	}
+	data["SidebarMode"] = sidebarMode
+
+	if page.Type == "post" || sidebarMode == "blog" {
+		blogWidgets := p.loadBlogWidgets(siteID)
+		for k, v := range blogWidgets {
+			data[k] = v
+		}
+	}
+
+	if sidebarMode == "categories" {
+		cats, err := p.db.ListCategories(siteID)
+		if err != nil {
+			log.Printf("Error loading categories for site %d (page %d): %s", siteID, page.ID, err)
+		}
+		if len(cats) > 0 {
+			data["AllCategories"] = cats
+		}
+	}
+
+	sidebarPos := page.SidebarPos
+	if sidebarPos == "" {
+		sidebarPos = "right"
+	}
+	data["SidebarPos"] = sidebarPos
+
+	outPath := filepath.Join(outDir, "index.html")
+	f, err := os.Create(outPath)
+	if err != nil {
+		return fmt.Errorf("creating output file: %w", err)
+	}
+	defer f.Close()
+
+	return p.renderComposed(f, siteID, pageTypeKey, data)
+}
+
+func (p *Publisher) RemovePage(page *models.Page) error {
+	siteID := page.SiteID
+	outDir := filepath.Join(p.dir, "sites", fmt.Sprint(siteID), "public")
+	if page.IsHome {
+	} else if page.Path != "" {
+		outDir = filepath.Join(outDir, page.Path)
+	} else {
+		slug := page.Slug
+		if slug == "" {
+			slug = "index"
+		}
+		outDir = filepath.Join(outDir, slug)
+	}
+	outPath := filepath.Join(outDir, "index.html")
+	if err := os.Remove(outPath); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("removing page output: %w", err)
+	}
+	os.Remove(outDir)
+	return nil
+}

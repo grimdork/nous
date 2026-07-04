@@ -1,0 +1,21 @@
+main { padding: 2rem 0; display: flex; gap: 2rem; }
+.article-full h1 { font-size: 2rem; margin: 0 0 0.5rem; }
+.post-meta { color: var(--color-muted); font-size: 0.8125rem; margin-bottom: 1.5rem; }
+.article-full { background: var(--color-card-bg); border-radius: 8px; padding: 2rem; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+.article-full img { max-width: 100%; height: auto; }
+.article-full pre { background: var(--color-code-bg); padding: 1rem; border-radius: 4px; overflow-x: auto; }
+.article-full code { background: var(--color-code-bg); padding: 0.125rem 0.25rem; border-radius: 2px; font-size: 0.875rem; }
+.sidebar-tabs { display:flex; border-bottom:1px solid var(--color-border); margin:-1rem -1rem 0.75rem -1rem; }
+.sidebar-tabs .tab {
+  flex:1; padding:0.5rem; border:none; background:none;
+  cursor:pointer; font-size:0.8125rem; font-weight:600;
+  color:var(--color-muted); border-bottom:2px solid transparent; transition:color 0.15s,border-color 0.15s;
+}
+.sidebar-tabs .tab:hover { color:var(--color-text); }
+.sidebar-tabs .tab.active { color:var(--color-primary); border-bottom-color:var(--color-primary); }
+.tab-body { display:none; }
+.tab-body.active { display:block; }
+.tab-body ul { list-style:none; margin:0; padding:0; }
+.tab-body li { margin-bottom:0.5rem; }
+.tab-body a { color:var(--color-primary); text-decoration:none; font-size:0.875rem; }
+.tab-body a:hover { text-decoration:underline; }

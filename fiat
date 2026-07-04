@@ -1,0 +1,29 @@
+$LDFLAGS=-s -w -X main.version=$(git describe --tags --always 2>/dev/null || echo dev) -X main.commit=$(git rev-parse --short HEAD 2>/dev/null || echo "") -X main.date=$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo "") -X main.dirty=$(git diff-index --quiet HEAD 2>/dev/null || echo "1")
+
+build: go
+desc=Build the nous binary
+cmd=go build -ldflags="$LDFLAGS" -o $bin
+
+debug: go
+
+linux: go
+arch=amd64
+os=linux
+cmd=go build -ldflags="$LDFLAGS" -o $bin
+
+image: oci:scw
+desc=Build OCI image
+require=linux
+#repo=/nous
+image=nous
+tarball=nous-$VERSION.tar
+tag=latest
+cacert=auto
+entrypoint=/app/nous
+
+vet:
+cmd=go vet ./...
+
+test:
+require=vet
+cmd=go test ./...

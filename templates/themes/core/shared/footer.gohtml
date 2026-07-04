@@ -1,0 +1,9 @@
+{{define "footer"}}
+<footer>
+  <div class="container">
+    {{if .ShowFooter}}{{.SiteFooter}}{{else}}<p>&copy; {{.Site.Name}}</p>{{end}}
+  </div>
+</footer>
+</body>
+</html>
+{{end}}

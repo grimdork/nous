@@ -1,0 +1,77 @@
+package handlers
+
+import (
+	"log"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/grimdork/nous/internal/database"
+)
+
+type IPBlocker struct {
+	db    *database.DB
+	mu    sync.RWMutex
+	cache map[string]time.Time
+}
+
+func NewIPBlocker(db *database.DB) *IPBlocker {
+	b := &IPBlocker{
+		db:    db,
+		cache: make(map[string]time.Time),
+	}
+	go b.cleanup()
+	return b
+}
+
+func (b *IPBlocker) cleanup() {
+	ticker := time.NewTicker(5 * time.Minute)
+	defer ticker.Stop()
+	for range ticker.C {
+		b.mu.Lock()
+		now := time.Now()
+		for ip, expires := range b.cache {
+			if !expires.IsZero() && expires.Before(now) {
+				delete(b.cache, ip)
+			}
+		}
+		b.mu.Unlock()
+	}
+}
+
+func (b *IPBlocker) IsBlocked(ip string) bool {
+	b.mu.RLock()
+	expires, ok := b.cache[ip]
+	b.mu.RUnlock()
+
+	if ok && (expires.IsZero() || expires.After(time.Now())) {
+		return true
+	}
+
+	block, err := b.db.GetActiveIPBlock(ip)
+	if err != nil || block == nil {
+		return false
+	}
+
+	b.mu.Lock()
+	if block.ExpiresAt != nil && !block.ExpiresAt.IsZero() {
+		b.cache[ip] = block.ExpiresAt.Time
+	} else {
+		b.cache[ip] = time.Time{}
+	}
+	b.mu.Unlock()
+
+	return true
+}
+
+func (b *IPBlocker) Middleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ip := clientIP(r)
+		if b.IsBlocked(ip) {
+			log.Printf("Blocked request from %s", ip)
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}

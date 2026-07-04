@@ -1,0 +1,175 @@
+package exchange
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+
+	"github.com/grimdork/nous/internal/database"
+	"github.com/grimdork/nous/internal/models"
+)
+
+type Export struct {
+	Site       models.Site       `json:"site"`
+	Settings   map[string]string `json:"settings"`
+	Categories []models.Category `json:"categories"`
+	Tags       []models.Tag      `json:"tags"`
+	Pages      []pageExport      `json:"pages"`
+	Navbars    []models.Navbar   `json:"navbars"`
+	Sidebars   []models.Sidebar  `json:"sidebars"`
+}
+
+type pageExport struct {
+	models.Page
+	CategoryIDs []int64 `json:"category_ids"`
+	TagIDs      []int64 `json:"tag_ids"`
+}
+
+func ExportSite(db *database.DB, siteID int64) (*Export, error) {
+	site, err := db.GetSite(siteID)
+	if err != nil {
+		return nil, fmt.Errorf("getting site: %w", err)
+	}
+
+	settings, _ := db.GetAllSettings(siteID)
+	categories, _ := db.ListCategories(siteID)
+	tags, _ := db.ListTags(siteID)
+	navbars, _ := db.ListNavbars(siteID)
+	sidebars, _ := db.ListSidebars(siteID)
+
+	pages, err := db.ListPages(siteID, "", "", 0, 10000)
+	if err != nil {
+		return nil, fmt.Errorf("listing pages: %w", err)
+	}
+
+	exp := &Export{
+		Site:       *site,
+		Settings:   settings,
+		Categories: categories,
+		Tags:       tags,
+		Navbars:    navbars,
+		Sidebars:   sidebars,
+	}
+
+	pageIDs := make([]int64, len(pages))
+	for i, p := range pages {
+		pageIDs[i] = p.ID
+	}
+	catMap, _ := db.GetPagesCategories(pageIDs)
+	tagMap, _ := db.GetPagesTags(pageIDs)
+
+	for _, p := range pages {
+		pe := pageExport{Page: p}
+		pe.CategoryIDs = catMap[p.ID]
+		pe.TagIDs = tagMap[p.ID]
+		exp.Pages = append(exp.Pages, pe)
+	}
+
+	return exp, nil
+}
+
+func ExportToFile(db *database.DB, siteID int64, path string) error {
+	exp, err := ExportSite(db, siteID)
+	if err != nil {
+		return err
+	}
+
+	f, err := os.Create(path)
+	if err != nil {
+		return fmt.Errorf("creating export file: %w", err)
+	}
+	defer f.Close()
+
+	enc := json.NewEncoder(f)
+	enc.SetIndent("", "  ")
+	return enc.Encode(exp)
+}
+
+func ImportJSON(db *database.DB, path string, userID int64) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("opening import file: %w", err)
+	}
+	defer f.Close()
+
+	var exp Export
+	if err := json.NewDecoder(f).Decode(&exp); err != nil {
+		return fmt.Errorf("decoding import: %w", err)
+	}
+
+	site, err := db.EnsureDefaultSite(exp.Site.Name, userID)
+	if err != nil {
+		return fmt.Errorf("ensuring site: %w", err)
+	}
+	siteID := site.ID
+
+	for k, v := range exp.Settings {
+		db.SetSetting(siteID, k, v)
+	}
+
+	catMap := make(map[int64]int64)
+	for _, c := range exp.Categories {
+		created, err := db.CreateCategory(c.Name, c.Slug, c.Description, siteID, c.ParentID, 0)
+		if err != nil {
+			return fmt.Errorf("creating category %q: %w", c.Name, err)
+		}
+		catMap[c.ID] = created.ID
+	}
+
+	tagMap := make(map[int64]int64)
+	for _, t := range exp.Tags {
+		created, err := db.CreateTag(t.Name, t.Slug, siteID)
+		if err != nil {
+			return fmt.Errorf("creating tag %q: %w", t.Name, err)
+		}
+		tagMap[t.ID] = created.ID
+	}
+
+	for _, pe := range exp.Pages {
+		pe.SiteID = siteID
+		pe.AuthorID = userID
+
+		created, err := db.CreatePage(&pe.Page)
+		if err != nil {
+			return fmt.Errorf("creating page %q: %w", pe.Title, err)
+		}
+
+		var catIDs []int64
+		for _, oldID := range pe.CategoryIDs {
+			if newID, ok := catMap[oldID]; ok {
+				catIDs = append(catIDs, newID)
+			}
+		}
+		if len(catIDs) > 0 {
+			db.SetPageCategories(created.ID, catIDs)
+		}
+
+		var tagIDs []int64
+		for _, oldID := range pe.TagIDs {
+			if newID, ok := tagMap[oldID]; ok {
+				tagIDs = append(tagIDs, newID)
+			}
+		}
+		if len(tagIDs) > 0 {
+			db.SetPageTags(created.ID, tagIDs)
+		}
+	}
+
+	for _, n := range exp.Navbars {
+		n.SiteID = siteID
+		_, err := db.CreateNavbar(n.Name, siteID, "")
+		if err != nil {
+			return fmt.Errorf("creating navbar %q: %w", n.Name, err)
+		}
+	}
+
+	for _, s := range exp.Sidebars {
+		s.SiteID = siteID
+		_, err := db.CreateSidebar(s.Name, s.Content, s.Type, siteID, int64(s.SortOrder))
+		if err != nil {
+			return fmt.Errorf("creating sidebar %q: %w", s.Name, err)
+		}
+	}
+
+	return nil
+}

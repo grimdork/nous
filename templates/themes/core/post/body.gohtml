@@ -1,0 +1,19 @@
+{{define "body"}}
+<div class="container">
+<main>
+  <div class="content">
+    <article class="article-full">
+      <h1>{{.Title}}</h1>
+      <div class="post-meta">
+        {{if .Page.PublishedAt}}{{.Page.PublishedAt.Format "Jan 2, 2006"}}{{end}}
+        {{if .Author}} — {{.Author}}{{end}}
+      </div>
+      {{.Content}}
+    </article>
+  </div>
+  {{if .HasSidebar}}
+    {{template "sidebar" .}}
+  {{end}}
+</main>
+</div>
+{{end}}

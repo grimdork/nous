@@ -1,0 +1,14 @@
+{{define "body"}}
+<div class="container">
+<main{{if .SidebarPos}}{{if eq .SidebarPos "left"}} class="sidebar-left"{{end}}{{end}}>
+  <div class="content">
+    <article class="page-content">
+      {{.Content}}
+    </article>
+  </div>
+  {{if .HasSidebar}}
+    {{template "sidebar" .}}
+  {{end}}
+</main>
+</div>
+{{end}}

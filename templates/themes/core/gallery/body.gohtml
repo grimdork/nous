@@ -1,0 +1,74 @@
+{{define "body"}}
+<div class="container">
+<main{{if .SidebarPos}}{{if eq .SidebarPos "left"}} class="sidebar-left"{{end}}{{end}}>
+  <div class="content">
+    <h1>{{.Title}}</h1>
+    {{if .Content}}<div>{{.Content}}</div>{{end}}
+    <div class="gallery">
+    {{range .GalleryMedia}}
+      <div class="gallery-item">
+        <a href="/_media/{{.Path}}" onclick="openLightbox(this); return false;">
+          <img src="/_media/{{.ThumbnailPath}}" alt="{{.AltText}}">
+        </a>
+        {{if .AltText}}<div class="gallery-caption">{{.AltText}}</div>{{end}}
+      </div>
+    {{else}}
+      <p>No images in this gallery.</p>
+    {{end}}
+    </div>
+  </div>
+  {{if .HasSidebar}}
+    {{template "sidebar" .}}
+  {{end}}
+</main>
+</div>
+<style>
+.lightbox{position:fixed;z-index:9999;inset:0;background:rgba(0,0,0,0.88);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity 0.2s}
+.lightbox.active{opacity:1}
+.lightbox img{max-width:90vw;max-height:90vh;object-fit:contain;border-radius:4px}
+.lb-close{position:absolute;top:0.5rem;right:1rem;color:#fff;font-size:2.5rem;cursor:pointer;background:none;border:none;opacity:0.7;z-index:1}
+.lb-close:hover{opacity:1}
+.lb-nav{position:absolute;top:50%;transform:translateY(-50%);color:#fff;font-size:2rem;cursor:pointer;background:rgba(255,255,255,0.1);border:none;padding:0.5rem 0.75rem;border-radius:4px;opacity:0.6}
+.lb-nav:hover{opacity:1}
+.lb-prev{left:0.5rem}
+.lb-next{right:0.5rem}
+</style>
+<script>
+var lbImages=[],lbIdx=0,lbEl=null;
+function openLightbox(a){
+  var c=a.closest('.gallery,.gallery-grid,.gallery-masonry,.slideshow-container');
+  if(!c){window.open(a.href);return}
+  var links=c.querySelectorAll('a[href*="/_media/"]');
+  lbImages=Array.from(links).map(function(l){return l.href});
+  lbIdx=lbImages.indexOf(a.href);
+  if(lbIdx<0){window.open(a.href);return}
+  html='<button class="lb-close" onclick="closeLightbox()">&times;</button>';
+  if(lbImages.length>1){
+    html+='<button class="lb-nav lb-prev" onclick="navLightbox(-1)">&#10094;</button><button class="lb-nav lb-next" onclick="navLightbox(1)">&#10095;</button>';
+  }
+  html+='<img src="'+lbImages[lbIdx]+'" alt="">';
+  lbEl=document.createElement('div');
+  lbEl.className='lightbox';
+  lbEl.innerHTML=html;
+  document.body.appendChild(lbEl);
+  requestAnimationFrame(function(){lbEl.classList.add('active')});
+  document.addEventListener('keydown',lbOnKey);
+}
+function closeLightbox(){
+  if(!lbEl)return;
+  lbEl.classList.remove('active');
+  setTimeout(function(){lbEl.remove();lbEl=null},200);
+  document.removeEventListener('keydown',lbOnKey);
+}
+function navLightbox(d){
+  if(!lbImages.length||!lbEl)return;
+  lbIdx=(lbIdx+d+lbImages.length)%lbImages.length;
+  lbEl.querySelector('img').src=lbImages[lbIdx];
+}
+function lbOnKey(e){
+  if(e.key==='Escape')closeLightbox();
+  if(e.key==='ArrowLeft')navLightbox(-1);
+  if(e.key==='ArrowRight')navLightbox(1);
+}
+</script>
+{{end}}

@@ -1,0 +1,4 @@
+.page-content h1 { font-size: 2rem; margin-top: 0; }
+.page-content img { max-width: 100%; height: auto; }
+.page-content pre { background: var(--color-code-bg); padding: 1rem; border-radius: 4px; overflow-x: auto; }
+.page-content code { background: var(--color-code-bg); padding: 0.125rem 0.25rem; border-radius: 2px; font-size: 0.875rem; }

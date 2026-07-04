@@ -1,0 +1,10 @@
+{{define "sidebar"}}
+<aside class="sidebar">
+  {{if .AllCategories}}
+  <div class="sidebar-widget">
+    <h3>Categories</h3>
+    <ul>{{range .AllCategories}}<li><a href="/category/{{.Slug}}/">{{.Name}}</a></li>{{end}}</ul>
+  </div>
+  {{end}}
+</aside>
+{{end}}

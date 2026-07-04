@@ -1,0 +1,256 @@
+DELETE FROM schema_migrations;
+
+CREATE TABLE IF NOT EXISTS users (
+id SERIAL PRIMARY KEY,
+email TEXT UNIQUE NOT NULL,
+password_hash TEXT NOT NULL,
+display_name TEXT NOT NULL DEFAULT '',
+role TEXT NOT NULL DEFAULT 'user',
+created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+token TEXT PRIMARY KEY,
+user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+expires_at TIMESTAMPTZ NOT NULL,
+ip TEXT NOT NULL DEFAULT '',
+created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS sites (
+id SERIAL PRIMARY KEY,
+name TEXT NOT NULL DEFAULT '',
+domain TEXT UNIQUE NOT NULL DEFAULT '',
+owner_id INTEGER REFERENCES users(id),
+theme TEXT NOT NULL DEFAULT 'core',
+created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS site_users (
+site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+role TEXT NOT NULL DEFAULT 'user',
+PRIMARY KEY (site_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS site_settings (
+site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+key TEXT NOT NULL,
+value TEXT NOT NULL DEFAULT '',
+PRIMARY KEY (site_id, key)
+);
+
+CREATE TABLE IF NOT EXISTS pages (
+id SERIAL PRIMARY KEY,
+site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+type TEXT NOT NULL DEFAULT 'page',
+title TEXT NOT NULL DEFAULT '',
+slug TEXT NOT NULL DEFAULT '',
+content TEXT NOT NULL DEFAULT '',
+
+featured_media_id INTEGER,
+author_id INTEGER NOT NULL REFERENCES users(id),
+status TEXT NOT NULL DEFAULT 'draft',
+template TEXT NOT NULL DEFAULT '',
+published_at TIMESTAMPTZ,
+created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+is_home BOOLEAN NOT NULL DEFAULT FALSE,
+path TEXT NOT NULL DEFAULT '',
+show_navbar BOOLEAN NOT NULL DEFAULT TRUE,
+gallery_id INTEGER REFERENCES galleries(id),
+gallery_type TEXT NOT NULL DEFAULT 'grid',
+sidebar_pos TEXT NOT NULL DEFAULT 'right',
+blog_style TEXT NOT NULL DEFAULT 'index',
+sidebar_mode TEXT NOT NULL DEFAULT 'categories',
+posts_per_page INTEGER NOT NULL DEFAULT 5,
+UNIQUE(site_id, slug)
+);
+
+CREATE TABLE IF NOT EXISTS page_versions (
+id SERIAL PRIMARY KEY,
+page_id INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+version INTEGER NOT NULL,
+title TEXT NOT NULL DEFAULT '',
+content TEXT NOT NULL DEFAULT '',
+
+saved_by INTEGER REFERENCES users(id),
+created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+UNIQUE(page_id, version)
+);
+
+CREATE TABLE IF NOT EXISTS categories (
+id SERIAL PRIMARY KEY,
+site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+name TEXT NOT NULL DEFAULT '',
+slug TEXT NOT NULL DEFAULT '',
+description TEXT NOT NULL DEFAULT '',
+parent_id INTEGER REFERENCES categories(id),
+sort_order INTEGER NOT NULL DEFAULT 0,
+UNIQUE(site_id, slug)
+);
+
+CREATE TABLE IF NOT EXISTS tags (
+id SERIAL PRIMARY KEY,
+site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+name TEXT NOT NULL DEFAULT '',
+slug TEXT NOT NULL DEFAULT '',
+UNIQUE(site_id, slug)
+);
+
+CREATE TABLE IF NOT EXISTS page_categories (
+page_id INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+PRIMARY KEY (page_id, category_id)
+);
+
+CREATE TABLE IF NOT EXISTS page_tags (
+page_id INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+PRIMARY KEY (page_id, tag_id)
+);
+
+CREATE TABLE IF NOT EXISTS media (
+id SERIAL PRIMARY KEY,
+site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+filename TEXT NOT NULL DEFAULT '',
+original_name TEXT NOT NULL DEFAULT '',
+path TEXT NOT NULL DEFAULT '',
+mime_type TEXT NOT NULL DEFAULT '',
+size_bytes BIGINT NOT NULL DEFAULT 0,
+width INTEGER NOT NULL DEFAULT 0,
+height INTEGER NOT NULL DEFAULT 0,
+thumbnail_path TEXT NOT NULL DEFAULT '',
+alt_text TEXT NOT NULL DEFAULT '',
+description TEXT NOT NULL DEFAULT '',
+uploaded_by INTEGER REFERENCES users(id),
+folder_id INTEGER REFERENCES media_folders(id),
+created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS media_versions (
+id SERIAL PRIMARY KEY,
+media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+version INTEGER NOT NULL,
+filename TEXT NOT NULL DEFAULT '',
+path TEXT NOT NULL DEFAULT '',
+size_bytes BIGINT NOT NULL DEFAULT 0,
+uploaded_by INTEGER REFERENCES users(id),
+created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+UNIQUE(media_id, version)
+);
+
+CREATE TABLE IF NOT EXISTS media_folders (
+id SERIAL PRIMARY KEY,
+site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+name TEXT NOT NULL DEFAULT '',
+parent_id INTEGER REFERENCES media_folders(id) ON DELETE CASCADE,
+created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS navbars (
+id SERIAL PRIMARY KEY,
+site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+name TEXT NOT NULL DEFAULT '',
+page_type_filter TEXT NOT NULL DEFAULT '',
+created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+UNIQUE(site_id, name)
+);
+
+CREATE TABLE IF NOT EXISTS navbar_items (
+id SERIAL PRIMARY KEY,
+navbar_id INTEGER NOT NULL REFERENCES navbars(id) ON DELETE CASCADE,
+parent_id INTEGER REFERENCES navbar_items(id),
+label TEXT NOT NULL DEFAULT '',
+url TEXT NOT NULL DEFAULT '',
+page_id INTEGER REFERENCES pages(id),
+sort_order INTEGER NOT NULL DEFAULT 0,
+target TEXT NOT NULL DEFAULT '_self',
+created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS sidebars (
+id SERIAL PRIMARY KEY,
+site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+name TEXT NOT NULL DEFAULT '',
+content TEXT NOT NULL DEFAULT '',
+type TEXT NOT NULL DEFAULT 'recent-posts',
+sort_order INTEGER NOT NULL DEFAULT 0,
+created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS page_media (
+page_id INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+sort_order INTEGER NOT NULL DEFAULT 0,
+caption TEXT NOT NULL DEFAULT '',
+PRIMARY KEY (page_id, media_id)
+);
+
+CREATE TABLE IF NOT EXISTS ip_blocks (
+ip TEXT PRIMARY KEY,
+reason TEXT NOT NULL DEFAULT '',
+blocked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+expires_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS api_keys (
+id SERIAL PRIMARY KEY,
+user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+key_prefix TEXT NOT NULL,
+secret_hash TEXT NOT NULL,
+name TEXT NOT NULL DEFAULT '',
+enabled BOOLEAN NOT NULL DEFAULT true,
+last_used TIMESTAMPTZ,
+created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+UNIQUE(key_prefix)
+);
+
+CREATE TABLE IF NOT EXISTS galleries (
+id SERIAL PRIMARY KEY,
+site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+title TEXT NOT NULL DEFAULT '',
+slug TEXT NOT NULL DEFAULT '',
+description TEXT NOT NULL DEFAULT '',
+thumbnail_id INTEGER,
+created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS gallery_categories (
+id SERIAL PRIMARY KEY,
+gallery_id INTEGER NOT NULL REFERENCES galleries(id) ON DELETE CASCADE,
+parent_id INTEGER REFERENCES gallery_categories(id) ON DELETE SET NULL,
+name TEXT NOT NULL DEFAULT '',
+slug TEXT NOT NULL DEFAULT '',
+sort_order INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS gallery_media (
+id SERIAL PRIMARY KEY,
+gallery_id INTEGER NOT NULL REFERENCES galleries(id) ON DELETE CASCADE,
+category_id INTEGER REFERENCES gallery_categories(id) ON DELETE SET NULL,
+media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+sort_order INTEGER NOT NULL DEFAULT 0,
+caption TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
+CREATE INDEX IF NOT EXISTS idx_pages_site_id ON pages(site_id);
+CREATE INDEX IF NOT EXISTS idx_pages_status ON pages(status);
+CREATE INDEX IF NOT EXISTS idx_pages_type ON pages(type);
+CREATE INDEX IF NOT EXISTS idx_pages_published_at ON pages(published_at);
+CREATE INDEX IF NOT EXISTS idx_pages_is_home ON pages(is_home);
+CREATE INDEX IF NOT EXISTS idx_media_site_id ON media(site_id);
+CREATE INDEX IF NOT EXISTS idx_media_folders_site_id ON media_folders(site_id);
+CREATE INDEX IF NOT EXISTS idx_media_folders_parent_id ON media_folders(parent_id);
+CREATE INDEX IF NOT EXISTS idx_media_folder_id ON media(folder_id);
+CREATE INDEX IF NOT EXISTS idx_page_media_page_id ON page_media(page_id);
+CREATE INDEX IF NOT EXISTS idx_api_keys_site_id ON api_keys(site_id);
+CREATE INDEX IF NOT EXISTS idx_galleries_site_id ON galleries(site_id);
+CREATE INDEX IF NOT EXISTS idx_gallery_categories_gallery_id ON gallery_categories(gallery_id);
+CREATE INDEX IF NOT EXISTS idx_gallery_media_gallery_id ON gallery_media(gallery_id);
+CREATE INDEX IF NOT EXISTS idx_gallery_media_category_id ON gallery_media(category_id);

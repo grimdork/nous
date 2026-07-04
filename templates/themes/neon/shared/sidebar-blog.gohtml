@@ -1,0 +1,58 @@
+{{define "sidebar"}}
+<aside class="sidebar">
+  {{range .Sidebars}}
+  <div class="sidebar-widget">
+    <h3>{{.Name}}</h3>
+    {{.Content}}
+  </div>
+  {{end}}
+  <div class="sidebar-widget">
+    <div class="sidebar-tabs">
+      <button class="tab active" data-tab="recent" onclick="switchTab(this)">Recent</button>
+      <button class="tab" data-tab="categories" onclick="switchTab(this)">Categories</button>
+      <button class="tab" data-tab="tags" onclick="switchTab(this)">Tags</button>
+    </div>
+    <div id="tab-recent" class="tab-body active">
+    {{if .RecentPosts}}
+      <ul>
+      {{range .RecentPosts}}
+        <li><a href="/{{.Slug}}/">{{.Title}}</a></li>
+      {{end}}
+      </ul>
+    {{else}}
+      <div class="form-note" style="color:#888">No posts yet.</div>
+    {{end}}
+    </div>
+    <div id="tab-categories" class="tab-body">
+    {{if .AllCategories}}
+      <ul>
+      {{range .AllCategories}}
+        <li><a href="/category/{{.Slug}}/">{{.Name}}</a></li>
+      {{end}}
+      </ul>
+    {{else}}
+      <div class="form-note" style="color:#888">No categories yet.</div>
+    {{end}}
+    </div>
+    <div id="tab-tags" class="tab-body">
+    {{if .UsedTags}}
+      <ul>
+      {{range .UsedTags}}
+        <li><a href="#" hx-get="/_posts?tag={{.Slug}}" hx-target=".content" hx-swap="innerHTML">{{.Name}}</a></li>
+      {{end}}
+      </ul>
+    {{else}}
+      <div class="form-note" style="color:#888">No tags with content yet.</div>
+    {{end}}
+    </div>
+  </div>
+</aside>
+<script>
+function switchTab(btn) {
+  document.querySelectorAll('.sidebar-tabs .tab').forEach(function(t){t.classList.remove('active');});
+  document.querySelectorAll('.tab-body').forEach(function(t){t.classList.remove('active');});
+  btn.classList.add('active');
+  document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+}
+</script>
+{{end}}

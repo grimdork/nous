@@ -1,0 +1,54 @@
+{{define "body"}}
+<div class="container">
+<main{{if eq .SidebarPos "left"}} class="sidebar-left"{{end}}>
+  <div class="content">
+    {{if eq .BlogStyle "calendar"}}
+      {{if .CalendarData}}
+        {{range .CalendarData}}
+        <div class="calendar-year">
+          <h2>{{.Year}}</h2>
+          {{range .Months}}
+          <div class="calendar-month">
+            <h3>{{.Month}}</h3>
+            {{range .Posts}}
+            <article class="post">
+              <h2><a href="/{{.Slug}}/">{{.Title}}</a></h2>
+              <div class="post-meta">
+                {{if .PublishedAt}}{{.PublishedAt.Format "Jan 2, 2006"}}{{end}}
+              </div>
+              <div class="post-excerpt">
+                {{truncate .Content 200}}
+              </div>
+            </article>
+            {{end}}
+          </div>
+          {{end}}
+        </div>
+        {{end}}
+      {{else}}
+        <p>No posts yet.</p>
+      {{end}}
+    {{else}}
+      {{if .Posts}}
+        {{range .Posts}}
+        <article class="post">
+          <h2><a href="/{{.Slug}}/">{{.Title}}</a></h2>
+          <div class="post-meta">
+            {{if .PublishedAt}}{{.PublishedAt.Format "Jan 2, 2006"}}{{end}}
+          </div>
+          <div class="post-excerpt">
+            {{truncate .Content 200}}
+          </div>
+        </article>
+        {{end}}
+      {{else}}
+        <p>No posts yet.</p>
+      {{end}}
+    {{end}}
+  </div>
+  {{if .HasSidebar}}
+    {{template "sidebar" .}}
+  {{end}}
+</main>
+</div>
+{{end}}

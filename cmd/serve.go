@@ -1,0 +1,67 @@
+package cmd
+
+import (
+	"log"
+	"net/http"
+	_ "net/http/pprof"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/grimdork/nous/internal/config"
+	"github.com/grimdork/nous/internal/database"
+	"github.com/grimdork/nous/internal/handlers"
+	"github.com/grimdork/nous/internal/publisher"
+	"github.com/grimdork/nous/internal/session"
+	"github.com/grimdork/nous/internal/template"
+	"github.com/grimdork/nous/templates"
+)
+
+func Serve(cfg *config.Config, db *database.DB) error {
+	sessions := session.New(db, cfg.SessionTTL, cfg.SecureCookies)
+	defer sessions.Stop()
+
+	tmpl := template.New(templates.Core, cfg.DataDir)
+	pub := publisher.New(db, tmpl, cfg.DataDir)
+	h := handlers.New(cfg, db, sessions, tmpl, pub)
+
+	blocker := handlers.NewIPBlocker(db)
+
+	mux := http.NewServeMux()
+	mux.Handle("/debug/pprof/", http.DefaultServeMux)
+	mux.Handle("/debug/pprof/cmdline", http.DefaultServeMux)
+	mux.Handle("/debug/pprof/profile", http.DefaultServeMux)
+	mux.Handle("/debug/pprof/symbol", http.DefaultServeMux)
+	mux.Handle("/debug/pprof/trace", http.DefaultServeMux)
+	mux.Handle("/", h)
+
+	var handler http.Handler = mux
+	handler = handlers.CSRFMiddleware(handler)
+	handler = handlers.EnsureCSRFToken(cfg.SecureCookies)(handler)
+	handler = handlers.RateLimitMiddleware(handler)
+	handler = blocker.Middleware(handler)
+	handler = handlers.SecurityHeadersMiddleware(handler)
+	handler = handlers.LoggingMiddleware(handler)
+	handler = handlers.RecoveryMiddleware(handler)
+	handler = handlers.CORSMiddleware(handler)
+
+	server := &http.Server{
+		Addr:    cfg.ListenAddr(),
+		Handler: handler,
+	}
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+
+	go func() {
+		log.Printf("nous serving on %s", cfg.ListenAddr())
+		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("server error: %s", err)
+		}
+	}()
+
+	<-quit
+	log.Println("shutting down...")
+	server.Close()
+	return nil
+}

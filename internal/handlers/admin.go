@@ -1,0 +1,153 @@
+package handlers
+
+import (
+	"encoding/json"
+	"log"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/grimdork/nous/internal/models"
+)
+
+func (h *Handler) serveAdminAPI(w http.ResponseWriter, r *http.Request) {
+	path := strings.TrimPrefix(r.URL.Path, h.cfg.AdminPath+"api/")
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+
+	if len(parts) == 0 {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Not found"})
+		return
+	}
+
+	resource := parts[0]
+	idStr := ""
+	if len(parts) > 1 {
+		idStr = parts[1]
+	}
+
+	user := getUserFromContext(r)
+
+	switch resource {
+	case "auth":
+		h.auth.serveAPI(w, r)
+	case "pages":
+		h.handlePages(w, r, idStr, user)
+	case "categories":
+		h.handleCategories(w, r, idStr, user)
+	case "tags":
+		h.handleTags(w, r, idStr, user)
+	case "media":
+		h.handleMedia(w, r, idStr, user)
+	case "folders":
+		h.handleMediaFolders(w, r, idStr, user)
+	case "settings":
+		h.handleSettings(w, r, user)
+	case "navbars":
+		h.handleNavbars(w, r, idStr, user)
+	case "navbar-items":
+		h.handleNavbarItems(w, r, idStr, user)
+	case "publish":
+		h.handlePublish(w, r, user)
+	case "export":
+		h.handleExport(w, r, user)
+	case "import":
+		h.handleImport(w, r, user)
+	case "galleries":
+		h.handleGalleries(w, r, idStr, user)
+	case "gallery-media":
+		h.handleGalleryMedia(w, r, idStr, user)
+	case "sites":
+		if h.cfg.SingleSite {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "Not found"})
+			return
+		}
+		h.handleSites(w, r, idStr, user)
+	case "themes":
+		h.handleThemes(w, r, idStr, user)
+	case "api-keys":
+		h.handleAPIKeys(w, r, idStr, user)
+	case "users":
+		h.handleUsers(w, r, idStr, user)
+	default:
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Unknown resource: " + resource})
+	}
+}
+
+func requireAdmin(w http.ResponseWriter, user *models.User) bool {
+	if user.Role != "admin" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Admin access required"})
+		return false
+	}
+	return true
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+		badRequest(w, "Invalid JSON")
+		return false
+	}
+	return true
+}
+
+func parseID(w http.ResponseWriter, idStr string) (int64, bool) {
+	if idStr == "" {
+		badRequest(w, "ID required")
+		return 0, false
+	}
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid ID"})
+		return 0, false
+	}
+	return id, true
+}
+
+func serverError(w http.ResponseWriter, err error) {
+	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+}
+
+func writeOK(w http.ResponseWriter) {
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func notFound(w http.ResponseWriter, entity string) {
+	writeJSON(w, http.StatusNotFound, map[string]string{"error": entity + " not found"})
+}
+
+func methodNotAllowed(w http.ResponseWriter) {
+	writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "Method not allowed"})
+}
+
+func badRequest(w http.ResponseWriter, msg string) {
+	writeJSON(w, http.StatusBadRequest, map[string]string{"error": msg})
+}
+
+func (h *Handler) triggerPublish(siteID int64) {
+	if h.publisher != nil {
+		if err := h.publisher.PublishSite(siteID); err != nil {
+			log.Printf("Publish error: %s", err)
+		}
+	}
+}
+
+func (h *Handler) getSiteID(r *http.Request) int64 {
+	siteStr := r.URL.Query().Get("site_id")
+	if siteStr != "" {
+		id, err := strconv.ParseInt(siteStr, 10, 64)
+		if err == nil {
+			return id
+		}
+	}
+
+	user := getUserFromContext(r)
+	if user == nil {
+		return 1
+	}
+
+	sites, err := h.db.ListSites()
+	if err != nil || len(sites) == 0 {
+		return 1
+	}
+
+	return sites[0].ID
+}

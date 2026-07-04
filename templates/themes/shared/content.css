@@ -1,0 +1,20 @@
+.content-cols-2, .content-cols-3 {
+  display: flex;
+  gap: 1.5rem;
+  margin: 1rem 0;
+}
+.content-cols-2 > * { flex: 1; min-width: 0; }
+.content-cols-3 > * { flex: 1; min-width: 0; }
+
+.img-embed { max-width: 100%; height: auto; border-radius: 4px; }
+.vid-embed { max-width: 100%; border-radius: 4px; }
+.float-left { float: left; margin: 0 1rem 0.5rem 0; max-width: 50%; }
+.float-right { float: right; margin: 0 0 0.5rem 1rem; max-width: 50%; }
+.clear { clear: both; }
+.popup-link { cursor: pointer; display: inline-block; }
+.popup-link img { border-radius: 4px; transition: opacity 0.15s; }
+.popup-link:hover img { opacity: 0.85; }
+.download-link { text-decoration: underline; }
+.content-cols-2 td, .content-cols-3 td {
+  display: block; border: none; padding: 0; vertical-align: top;
+}

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{.Title}}</title>
+<link rel="stylesheet" href="/theme.css">
+<style>
+body { font-family: -apple-system, system-ui, sans-serif; margin: 0; padding: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; background: rgba(0,0,0,0.9); color: white; }
+.content { max-width: 90vw; max-height: 90vh; }
+.content img, .content video { max-width: 100%; max-height: 80vh; }
+</style>
+</head>
+<body>
+<div class="content">
+  {{.Content}}
+</div>
+</body>
+</html>

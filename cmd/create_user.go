@@ -1,0 +1,39 @@
+package cmd
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/grimdork/nous/internal/database"
+	"golang.org/x/crypto/bcrypt"
+)
+
+func CreateUser(email, password, role, dsn string) error {
+	db, err := database.Open(dsn)
+	if err != nil {
+		return fmt.Errorf("opening database: %w", err)
+	}
+	defer db.Close()
+
+	if err := db.RunMigrations(); err != nil {
+		return fmt.Errorf("running migrations: %w", err)
+	}
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return fmt.Errorf("hashing password: %w", err)
+	}
+
+	user, err := db.CreateUser(email, string(hash), email, role)
+	if err != nil {
+		return fmt.Errorf("creating user: %w", err)
+	}
+
+	_, err = db.EnsureDefaultSite("My Site", user.ID)
+	if err != nil {
+		return fmt.Errorf("ensuring default site: %w", err)
+	}
+
+	fmt.Fprintf(os.Stderr, "User created: %s (id=%d, role=%s)\n", user.Email, user.ID, user.Role)
+	return nil
+}
