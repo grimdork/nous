@@ -38,7 +38,64 @@ handlers ─┬→ publisher ─→ database ─→ models
 `models` is the leaf package — every other internal package imports it, it
 imports nothing internal.
 
-## 3. Request Lifecycle
+## 3. Data Model
+
+```
+Site (1)───(N) Page
+Site (1)───(N) Media
+Site (1)───(N) Category
+Site (1)───(N) Tag
+Site (1)───(N) Navbar
+Site (1)───(N) Sidebar
+Site (1)───(N) Gallery
+Site (1)───(N) Setting
+Site (1)───(N) APIKey
+
+Page (N)───(N) Category       (via page_categories)
+Page (N)───(N) Tag             (via page_tags)
+Page (1)───(N) Media           (via page_media)
+Page (1)───(N) PageVersion
+
+Media (1)───(N) MediaVersion
+Media (N)───(N) Gallery        (via gallery_media)
+
+Navbar (1)──(N) NavbarItem
+
+User (1)────(N) Session
+User (1)────(N) Site (owner)
+```
+
+Three content types on `Page`:
+- **Generic Page** (`type='page'`) — standard content page
+- **Blog Index** (`type='page'` with `sidebar_mode='blog'`) — blog front
+- **Gallery** (`type='gallery'`) — image gallery
+
+Posts are Pages with `type='post'` — separate from the page tree, shown
+under a dedicated "Posts" nav entry.
+
+## 4. Data Flow: Publishing
+
+The static site publisher is the core differentiator. The full path from
+edit to live site is:
+
+```
+Admin edits content
+  → PATCH /<admin-path>/api/pages/{id}  (persisted to DB)
+  → POST /<admin-path>/api/publish       (triggers regeneration)
+    → handler.handlePublish
+      → publisher.PublishSite(siteID)
+        → for each published page:
+            → template.Engine.Compose(snippets, layout)
+              → executes composed template with page data
+            → writes <dataDir>/sites/<id>/public/<slug>/index.html
+        → also writes: index.html, blog fronts, category pages,
+          gallery pages, theme CSS, shared content.css
+```
+
+Public traffic reads pre-generated HTML from disk — no DB queries, no
+template execution. This makes the public site fast and resilient.
+
+## 5. Request Lifecycle
 
 ### Admin requests
 
@@ -65,30 +122,7 @@ HTTP → servePublic
 The public path is deliberately simple — no middleware stack, no sessions.
 Published content is pre-rendered HTML on disk.
 
-## 4. Data Flow: Publishing
-
-The static site publisher is the core differentiator. The full path from
-edit to live site is:
-
-```
-Admin edits content
-  → PATCH /<admin-path>/api/pages/{id}  (persisted to DB)
-  → POST /<admin-path>/api/publish       (triggers regeneration)
-    → handler.handlePublish
-    → handler.handlePublish
-      → publisher.PublishSite(siteID)
-        → for each published page:
-            → template.Engine.Compose(snippets, layout)
-              → executes composed template with page data
-            → writes <dataDir>/sites/<id>/public/<slug>/index.html
-        → also writes: index.html, blog fronts, category pages,
-          gallery pages, theme CSS, shared content.css
-```
-
-Public traffic reads pre-generated HTML from disk — no DB queries, no
-template execution. This makes the public site fast and resilient.
-
-## 5. Key Design Decisions
+## 6. Key Design Decisions
 
 **Static site generation.** Public traffic hits flat files on disk. The DB
 and template engine are only involved during publishing. This is what makes
@@ -125,41 +159,6 @@ chain of incremental migrations.
 templates with vanilla JavaScript for interactivity. No client-side
 framework, no npm, no build step. Static assets (CSS, JS) are embedded in
 the binary.
-
-## 6. Data Model
-
-```
-Site (1)───(N) Page
-Site (1)───(N) Media
-Site (1)───(N) Category
-Site (1)───(N) Tag
-Site (1)───(N) Navbar
-Site (1)───(N) Sidebar
-Site (1)───(N) Gallery
-Site (1)───(N) Setting
-Site (1)───(N) APIKey
-
-Page (N)───(N) Category       (via page_categories)
-Page (N)───(N) Tag             (via page_tags)
-Page (1)───(N) Media           (via page_media)
-Page (1)───(N) PageVersion
-
-Media (1)───(N) MediaVersion
-Media (N)───(N) Gallery        (via gallery_media)
-
-Navbar (1)──(N) NavbarItem
-
-User (1)────(N) Session
-User (1)────(N) Site (owner)
-```
-
-Three content types on `Page`:
-- **Generic Page** (`type='page'`) — standard content page
-- **Blog Index** (`type='page'` with `sidebar_mode='blog'`) — blog front
-- **Gallery** (`type='gallery'`) — image gallery
-
-Posts are Pages with `type='post'` — separate from the page tree, shown
-under a dedicated "Posts" nav entry.
 
 ## 7. Admin API
 
