@@ -27,3 +27,7 @@ cmd=go vet ./...
 test:
 require=vet
 cmd=go test ./...
+
+run:
+require=build
+cmd=./build/nous --data ./data/ --db ./data/nous.db --admin-path /moo
