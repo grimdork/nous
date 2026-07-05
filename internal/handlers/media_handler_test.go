@@ -7,6 +7,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/grimdork/nous/internal/models"
@@ -113,6 +114,36 @@ func TestUploadMediaWithoutFile(t *testing.T) {
 
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestRegenerateThumbnails(t *testing.T) {
+	f := newTestFixture(t)
+	token := f.login(t)
+
+	w := f.request(t, "POST", "/_admin/api/media/regenerate?site_id="+itos(f.siteID), "", token)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), `"total":0`) {
+		t.Fatalf("expected total:0, got %s", w.Body.String())
+	}
+}
+
+func TestRegenerateThumbnailsNonAdmin(t *testing.T) {
+	f := newTestFixture(t)
+	editor, err := f.db.CreateUser("editor@test.com", "hash", "Editor", "editor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sess, err := f.sessions.Create(editor.ID, "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	w := f.request(t, "POST", "/_admin/api/media/regenerate?site_id="+itos(f.siteID), "", sess.Token)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("expected 403, got %d: %s", w.Code, w.Body.String())
 	}
 }
 

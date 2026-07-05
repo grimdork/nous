@@ -104,7 +104,9 @@ func ImportJSON(db *database.DB, path string, userID int64) error {
 	siteID := site.ID
 
 	for k, v := range exp.Settings {
-		db.SetSetting(siteID, k, v)
+		if err := db.SetSetting(siteID, k, v); err != nil {
+			return fmt.Errorf("setting setting %q: %w", k, err)
+		}
 	}
 
 	catMap := make(map[int64]int64)
@@ -141,7 +143,9 @@ func ImportJSON(db *database.DB, path string, userID int64) error {
 			}
 		}
 		if len(catIDs) > 0 {
-			db.SetPageCategories(created.ID, catIDs)
+			if err := db.SetPageCategories(created.ID, catIDs); err != nil {
+				return fmt.Errorf("setting page categories for %q: %w", pe.Title, err)
+			}
 		}
 
 		var tagIDs []int64
@@ -151,7 +155,9 @@ func ImportJSON(db *database.DB, path string, userID int64) error {
 			}
 		}
 		if len(tagIDs) > 0 {
-			db.SetPageTags(created.ID, tagIDs)
+			if err := db.SetPageTags(created.ID, tagIDs); err != nil {
+				return fmt.Errorf("setting page tags for %q: %w", pe.Title, err)
+			}
 		}
 	}
 

@@ -20,6 +20,50 @@ func TestNewEngine(t *testing.T) {
 	}
 }
 
+func TestIsStockTheme(t *testing.T) {
+	e := New(templates.Core, "")
+	if !e.IsStockTheme("core") {
+		t.Fatal("expected 'core' to be a stock theme")
+	}
+	if !e.IsStockTheme("neon") {
+		t.Fatal("expected 'neon' to be a stock theme")
+	}
+	if e.IsStockTheme("nonexistent") {
+		t.Fatal("expected 'nonexistent' to not be a stock theme")
+	}
+	if e.IsStockTheme("") {
+		t.Fatal("expected empty string to not be a stock theme")
+	}
+}
+
+func TestListEmbeddedThemes(t *testing.T) {
+	e := New(templates.Core, "")
+	themes := e.ListEmbeddedThemes()
+	if len(themes) == 0 {
+		t.Fatal("expected at least one embedded theme")
+	}
+	found := false
+	for _, name := range themes {
+		if name == "core" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected 'core' in embedded themes, got %v", themes)
+	}
+	found = false
+	for _, name := range themes {
+		if name == "neon" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected 'neon' in embedded themes, got %v", themes)
+	}
+}
+
 func TestReadFileEmbedded(t *testing.T) {
 	e := New(templates.Core, "")
 	content, err := e.ReadFile("themes/core/theme.json")

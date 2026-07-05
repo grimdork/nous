@@ -158,6 +158,184 @@ func TestRemovePageNonexistent(t *testing.T) {
 	}
 }
 
+func TestPublishPageWithPath(t *testing.T) {
+	db, err := database.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := db.RunMigrations(); err != nil {
+		t.Fatal(err)
+	}
+
+	user, _ := db.CreateUser("admin@test.com", "hash", "Admin", "admin")
+	site, _ := db.CreateSite("Test", "example.com", user.ID)
+	p := newTestPublisher(t, db)
+
+	page, err := db.CreatePage(&models.Page{
+		SiteID:   site.ID,
+		AuthorID: user.ID,
+		Title:    "Custom Path",
+		Slug:     "custom-path",
+		Path:     "nested/path",
+		Type:     "page",
+		Status:   "published",
+		Content:  "<p>Nested</p>",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := p.PublishPage(page); err != nil {
+		t.Fatal(err)
+	}
+
+	outPath := filepath.Join(p.dir, "sites", "1", "public", "nested", "path", "index.html")
+	data, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "Nested") {
+		t.Fatalf("expected page content, got %s", string(data))
+	}
+}
+
+func TestPublishPageGallery(t *testing.T) {
+	db, err := database.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := db.RunMigrations(); err != nil {
+		t.Fatal(err)
+	}
+
+	user, _ := db.CreateUser("admin@test.com", "hash", "Admin", "admin")
+	site, _ := db.CreateSite("Test", "example.com", user.ID)
+	media, _ := db.CreateMedia(&models.Media{
+		SiteID: site.ID, Filename: "photo.jpg", MimeType: "image/jpeg",
+		SizeBytes: 100, UploadedBy: user.ID,
+	})
+	gallery, _ := db.CreateGallery(&models.Gallery{
+		SiteID: site.ID, Title: "Photos", Slug: "photos",
+	})
+	db.AddGalleryMedia(&models.GalleryMedia{
+		GalleryID: gallery.ID, MediaID: media.ID, SortOrder: 1,
+	})
+	p := newTestPublisher(t, db)
+
+	page, err := db.CreatePage(&models.Page{
+		SiteID:    site.ID,
+		AuthorID:  user.ID,
+		Title:     "Gallery Page",
+		Slug:      "gallery",
+		Type:      "gallery",
+		Status:    "published",
+		Content:   "<p>Gallery</p>",
+		GalleryID: &gallery.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := p.PublishPage(page); err != nil {
+		t.Fatal(err)
+	}
+
+	outPath := filepath.Join(p.dir, "sites", "1", "public", "gallery", "index.html")
+	data, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "Gallery") {
+		t.Fatalf("expected page content, got %s", string(data))
+	}
+}
+
+func TestPublishPageEmptySlug(t *testing.T) {
+	db, err := database.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := db.RunMigrations(); err != nil {
+		t.Fatal(err)
+	}
+
+	user, _ := db.CreateUser("admin@test.com", "hash", "Admin", "admin")
+	site, _ := db.CreateSite("Test", "example.com", user.ID)
+	p := newTestPublisher(t, db)
+
+	page, err := db.CreatePage(&models.Page{
+		SiteID:   site.ID,
+		AuthorID: user.ID,
+		Title:    "No Slug",
+		Slug:     "",
+		Type:     "page",
+		Status:   "published",
+		Content:  "<p>Slugless</p>",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := p.PublishPage(page); err != nil {
+		t.Fatal(err)
+	}
+
+	outPath := filepath.Join(p.dir, "sites", "1", "public", "index", "index.html")
+	data, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "Slugless") {
+		t.Fatalf("expected page content, got %s", string(data))
+	}
+}
+
+func TestPublishPageCategoriesSidebar(t *testing.T) {
+	db, err := database.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := db.RunMigrations(); err != nil {
+		t.Fatal(err)
+	}
+
+	user, _ := db.CreateUser("admin@test.com", "hash", "Admin", "admin")
+	site, _ := db.CreateSite("Test", "example.com", user.ID)
+	db.CreateCategory("News", "news", "", site.ID, nil, 0)
+	p := newTestPublisher(t, db)
+
+	page, err := db.CreatePage(&models.Page{
+		SiteID:      site.ID,
+		AuthorID:    user.ID,
+		Title:       "Categories Sidebar",
+		Slug:        "cats",
+		Type:        "page",
+		Status:      "published",
+		Content:     "<p>Categories</p>",
+		SidebarMode: "categories",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := p.PublishPage(page); err != nil {
+		t.Fatal(err)
+	}
+
+	outPath := filepath.Join(p.dir, "sites", "1", "public", "cats", "index.html")
+	data, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "Categories") {
+		t.Fatalf("expected page content, got %s", string(data))
+	}
+}
+
 func TestPublishSiteIntegration(t *testing.T) {
 	db, err := database.Open(":memory:")
 	if err != nil {

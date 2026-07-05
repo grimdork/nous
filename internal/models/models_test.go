@@ -123,6 +123,61 @@ func TestPageDefaults(t *testing.T) {
 	}
 }
 
+func TestTimestampValue(t *testing.T) {
+	now := time.Date(2024, 1, 15, 10, 30, 0, 0, time.UTC)
+
+	ts := NewTimestamp(now)
+	v, err := ts.Value()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v == nil {
+		t.Fatal("expected non-nil value")
+	}
+	vt, ok := v.(time.Time)
+	if !ok {
+		t.Fatalf("expected time.Time, got %T", v)
+	}
+	if !vt.Equal(now) {
+		t.Fatalf("expected %v, got %v", now, vt)
+	}
+
+	ts2 := &Timestamp{}
+	v2, err := ts2.Value()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v2 != nil {
+		t.Fatalf("expected nil for zero time, got %v", v2)
+	}
+
+	var ts3 *Timestamp
+	v3, err := ts3.Value()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v3 != nil {
+		t.Fatalf("expected nil for nil pointer, got %v", v3)
+	}
+}
+
+func TestSidebarModeOrDefault(t *testing.T) {
+	p := &Page{}
+	if got := p.SidebarModeOrDefault(); got != "categories" {
+		t.Fatalf("expected 'categories', got %q", got)
+	}
+
+	p.SidebarMode = "blog"
+	if got := p.SidebarModeOrDefault(); got != "blog" {
+		t.Fatalf("expected 'blog', got %q", got)
+	}
+
+	p.SidebarMode = "none"
+	if got := p.SidebarModeOrDefault(); got != "none" {
+		t.Fatalf("expected 'none', got %q", got)
+	}
+}
+
 func TestSlugify(t *testing.T) {
 	tests := []struct {
 		input string

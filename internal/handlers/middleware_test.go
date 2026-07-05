@@ -61,6 +61,44 @@ func TestRecoveryMiddleware(t *testing.T) {
 	}
 }
 
+func TestLoggingMiddleware(t *testing.T) {
+	var capturedStatus int
+	handler := LoggingMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusTeapot)
+		capturedStatus = http.StatusTeapot
+	}))
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest("GET", "/test-path", nil)
+	handler.ServeHTTP(w, r)
+
+	if w.Code != http.StatusTeapot {
+		t.Fatalf("expected 418, got %d", w.Code)
+	}
+	if capturedStatus != http.StatusTeapot {
+		t.Fatalf("expected handler to receive 418, got %d", capturedStatus)
+	}
+}
+
+func TestResponseWriterDoubleWrite(t *testing.T) {
+	rw := &responseWriter{ResponseWriter: httptest.NewRecorder(), status: http.StatusOK}
+	rw.WriteHeader(http.StatusTeapot)
+	rw.WriteHeader(http.StatusOK)
+	if rw.status != http.StatusTeapot {
+		t.Fatalf("expected status to remain 418 after double write, got %d", rw.status)
+	}
+}
+
+func TestResponseWriterWriteSetsStatus(t *testing.T) {
+	rw := &responseWriter{ResponseWriter: httptest.NewRecorder(), status: http.StatusOK}
+	rw.Write([]byte("hello"))
+	if rw.status != http.StatusOK {
+		t.Fatalf("expected 200 after Write, got %d", rw.status)
+	}
+	if !rw.written {
+		t.Fatal("expected written to be true")
+	}
+}
+
 func TestRecoveryMiddlewareNoPanic(t *testing.T) {
 	handler := RecoveryMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)

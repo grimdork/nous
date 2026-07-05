@@ -136,6 +136,31 @@ func TestExportImportRoundTrip(t *testing.T) {
 	}
 }
 
+func TestExportToFile(t *testing.T) {
+	db := newTestDB(t)
+	siteID, _ := createTestData(t, db)
+
+	tmpDir := t.TempDir()
+	path := filepath.Join(tmpDir, "export.json")
+
+	if err := ExportToFile(db, siteID, path); err != nil {
+		t.Fatalf("ExportToFile error: %s", err)
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var exp Export
+	if err := json.Unmarshal(data, &exp); err != nil {
+		t.Fatal(err)
+	}
+	if exp.Site.Name != "Test Site" {
+		t.Fatalf("expected Test Site, got %s", exp.Site.Name)
+	}
+}
+
 func TestExportJSONRoundTrip(t *testing.T) {
 	db := newTestDB(t)
 	siteID, _ := createTestData(t, db)

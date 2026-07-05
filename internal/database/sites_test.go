@@ -113,3 +113,25 @@ func TestEnsureDefaultSiteReturnsExisting(t *testing.T) {
 		t.Fatalf("expected Test Site, got %s", site.Name)
 	}
 }
+
+func TestThemeInUse(t *testing.T) {
+	db := newTestDB(t)
+	u := createTestUser(t, db)
+	createTestSite(t, db, u.ID)
+
+	inUse, err := db.ThemeInUse("core")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !inUse {
+		t.Fatal("expected 'core' theme to be in use by default")
+	}
+
+	inUse, err = db.ThemeInUse("nonexistent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if inUse {
+		t.Fatal("expected 'nonexistent' theme to not be in use")
+	}
+}

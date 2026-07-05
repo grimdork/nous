@@ -1,11 +1,15 @@
 package cmd
 
 import (
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
+	"github.com/grimdork/nous/internal/config"
 	"github.com/grimdork/nous/internal/database"
 )
 
@@ -103,6 +107,57 @@ func TestCreateUserDuplicateEmail(t *testing.T) {
 	err = CreateUser("dup@test.com", "other", "editor", dsn)
 	if err == nil {
 		t.Fatal("expected error for duplicate email")
+	}
+}
+
+func TestServeGracefulShutdown(t *testing.T) {
+	cfg := &config.Config{
+		Host:          "127.0.0.1",
+		Port:          16209,
+		DSN:           ":memory:",
+		DataDir:       t.TempDir(),
+		AdminPath:     "/_admin/",
+		SessionTTL:    1440,
+		SecureCookies: false,
+	}
+
+	db, err := database.Open(cfg.DSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.RunMigrations()
+
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- Serve(cfg, db)
+	}()
+
+	// Wait for server to start
+	time.Sleep(100 * time.Millisecond)
+
+	// Verify health endpoint responds
+	resp, err := http.Get("http://127.0.0.1:16209/health")
+	if err != nil {
+		t.Fatalf("health check failed: %s", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 200 {
+		t.Fatalf("expected 200, got %d", resp.StatusCode)
+	}
+
+	// Send shutdown signal
+	p, _ := os.FindProcess(os.Getpid())
+	p.Signal(syscall.SIGTERM)
+
+	// Wait for Serve to return
+	select {
+	case err := <-errCh:
+		if err != nil {
+			t.Fatalf("Serve returned error: %s", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("timeout waiting for Serve to shut down")
 	}
 }
 
