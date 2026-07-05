@@ -27,6 +27,7 @@ templates          — Embedded admin UI + stock themes (go:embed)
 Dependencies flow downward:
 
 ```
+cmd ──────→ config, database, handlers, session, template, publisher
 handlers ─┬→ publisher ─→ database ─→ models
           ├→ session   ─→ database ─→ models
           ├→ template
@@ -66,11 +67,14 @@ Published content is pre-rendered HTML on disk.
 
 ## 4. Data Flow: Publishing
 
-The static site publisher is the core differentiator:
+The static site publisher is the core differentiator. The full path from
+edit to live site is:
 
 ```
-Admin creates/updates content
-  → POST /<admin-path>/api/publish
+Admin edits content
+  → PATCH /<admin-path>/api/pages/{id}  (persisted to DB)
+  → POST /<admin-path>/api/publish       (triggers regeneration)
+    → handler.handlePublish
     → handler.handlePublish
       → publisher.PublishSite(siteID)
         → for each published page:
@@ -210,6 +214,9 @@ templates from header/body/footer snippets.
 **Available template function:** `truncate(s string, n int) string` —
 strips HTML tags, truncates to `n` runes, appends `...`.
 
+Usage in templates: `{{ .Content | truncate 100 }}` renders the first 100
+runes of the content with HTML stripped and `...` appended if truncated.
+
 ## 9. Middleware Stack
 
 Applied in order (outermost first):
@@ -225,6 +232,12 @@ IPBlocker.Middleware     — Blocks known-bad IPs
 RateLimitMiddleware      — Per-IP token bucket (30 req/s, burst 60)
 ```
 
+**Rate-limit behaviour.** The `RateLimitMiddleware` uses a per-IP token
+bucket. Each IP starts with `burst` tokens (default 60). Every `allow()`
+call consumes 1 token. Tokens refill at `rate` per second (default 30),
+capped by burst. When tokens reach 0 the request is rejected with 429.
+Stale IP buckets are reaped after 5 minutes of inactivity.
+
 Admin API auth is checked inside `serveAdmin()` — if no valid session or
 API key is found, the request returns 401 before reaching resource handlers
 (skip auth for `auth/login`).
@@ -238,6 +251,15 @@ the full middleware stack. The `testFixture` struct provides helper methods:
 - `request(t, method, path, body, token)` — JSON request through the full
   middleware stack
 - `login(t)` — creates a session and returns the token
+
+**Running tests.**
+
+```
+creo test              # vet + test with coverage profile
+creo cover             # generate HTML report from last test run
+go test ./...          # run all tests without coverage
+go test -race ./...    # run all tests with race detector
+```
 
 **Coverage targets.** 80%+ per package, 100% for models and config.
 Coverage is tracked in CI via `creo test` (which runs `go test
@@ -284,6 +306,9 @@ All config is flag-based with `NOUS_*` environment variable fallbacks:
 | `--single-site` | `NOUS_SINGLE_SITE` | `false` | Single-site mode |
 | `--dev` | `NOUS_DEV` | `false` | Dev mode (on-disk templates) |
 | `--create-user` | — | — | Create user and exit |
+
+`--create-user` has no env var — it is a one-shot action that exits after
+completing, not a server runtime setting.
 
 ### Deployment
 
