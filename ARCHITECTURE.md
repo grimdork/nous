@@ -142,6 +142,7 @@ Site (1)───(N) APIKey
 Page (N)───(N) Category       (via page_categories)
 Page (N)───(N) Tag             (via page_tags)
 Page (1)───(N) Media           (via page_media)
+Page (1)───(N) PageVersion
 
 Media (1)───(N) MediaVersion
 Media (N)───(N) Gallery        (via gallery_media)
