@@ -21,6 +21,7 @@ main.go
 internal/exchange  — Import/export (native JSON + WordPress WXR)
 internal/media     — Image processing (decode, thumbnail)
 internal/models    — Pure data types (no internal imports)
+                     (see Section 3 for ER diagram)
 templates          — Embedded admin UI + stock themes (go:embed)
 ```
 
