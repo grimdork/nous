@@ -212,6 +212,16 @@ block containing the layout string, and parses the result as a single
 `*template.Template`. This is used by the publisher to build full page
 templates from header/body/footer snippets.
 
+Example — composing a page from three component files:
+
+```
+tmpl, err := engine.Compose([]string{
+    "header.gohtml",
+    "page.gohtml",
+    "footer.gohtml",
+}, layout)
+```
+
 **Available template function:** `truncate(s string, n int) string` —
 strips HTML tags, truncates to `n` runes, appends `...`.
 
