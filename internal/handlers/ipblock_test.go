@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -116,6 +117,64 @@ func TestIPBlockerConcurrent(t *testing.T) {
 			blocker.cleanupExpired()
 		}()
 	}
+	wg.Wait()
+}
+
+func TestIPBlockerConcurrentUpdates(t *testing.T) {
+	f := newTestFixture(t)
+	blocker := NewIPBlocker(f.db)
+
+	var wg sync.WaitGroup
+	// Concurrently create, check, and delete IP blocks
+	for i := 0; i < 20; i++ {
+		ip := fmt.Sprintf("10.0.0.%d", i+100)
+
+		wg.Add(1)
+		go func(ip string) {
+			defer wg.Done()
+			f.db.CreateIPBlock(ip, "concurrent-test", nil)
+		}(ip)
+
+		wg.Add(1)
+		go func(ip string) {
+			defer wg.Done()
+			blocker.IsBlocked(ip)
+		}(ip)
+
+		wg.Add(1)
+		go func(ip string) {
+			defer wg.Done()
+			blocker.cleanupExpired()
+		}(ip)
+	}
+
+	wg.Wait()
+
+	// After all the concurrent activity, some IPs should be in the cache
+	// Verify the blocker is still usable (no panics, deadlocks)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 20; i++ {
+			ip := fmt.Sprintf("10.0.0.%d", i+100)
+			f.db.DeleteIPBlock(ip)
+		}
+	}()
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 20; i++ {
+			blocker.IsBlocked(fmt.Sprintf("10.0.0.%d", i+100))
+		}
+	}()
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		blocker.cleanupExpired()
+	}()
+
 	wg.Wait()
 }
 

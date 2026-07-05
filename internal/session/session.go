@@ -149,14 +149,18 @@ func (s *Store) cleanupLoop() {
 	for {
 		select {
 		case <-ticker.C:
-			_, _ = s.db.ExecQ(
-				"DELETE FROM sessions WHERE expires_at < ?",
-				models.NewTimestamp(time.Now().UTC()),
-			)
+			s.cleanupExpired()
 		case <-s.stopCh:
 			return
 		}
 	}
+}
+
+func (s *Store) cleanupExpired() {
+	_, _ = s.db.ExecQ(
+		"DELETE FROM sessions WHERE expires_at < ?",
+		models.NewTimestamp(time.Now().UTC()),
+	)
 }
 
 func generateToken() (string, error) {

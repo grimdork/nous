@@ -152,6 +152,38 @@ func TestGetCookie(t *testing.T) {
 	}
 }
 
+func TestCleanupExpiredSessions(t *testing.T) {
+	s := newTestStore(t)
+
+	// Create a session with negative TTL (already expired)
+	shortStore := New(s.db, -1, false)
+	t.Cleanup(shortStore.Stop)
+
+	sess, _ := shortStore.Create(1, "127.0.0.1")
+
+	// Verify session exists in DB
+	var count int
+	err := s.db.QueryRow("SELECT COUNT(*) FROM sessions WHERE token = ?", sess.Token).Scan(&count)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Fatalf("expected 1 session, got %d", count)
+	}
+
+	// Clean up expired sessions
+	shortStore.cleanupExpired()
+
+	// Verify session was deleted
+	err = s.db.QueryRow("SELECT COUNT(*) FROM sessions WHERE token = ?", sess.Token).Scan(&count)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("expected 0 sessions after cleanup, got %d", count)
+	}
+}
+
 func TestGetCookieEmpty(t *testing.T) {
 	s := newTestStore(t)
 	r := httptest.NewRequest(http.MethodGet, "/", nil)

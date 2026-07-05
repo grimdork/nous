@@ -86,6 +86,43 @@ func TestRateLimiterTokenRefill(t *testing.T) {
 	}
 }
 
+func TestRateLimiterTokenRefillBelowInterval(t *testing.T) {
+	rl := newRateLimiter(5, 10, 50*time.Millisecond)
+
+	for i := 0; i < 10; i++ {
+		rl.allow("10.0.0.1")
+	}
+
+	// Sleep just below interval — no refill
+	time.Sleep(40 * time.Millisecond)
+	if rl.allow("10.0.0.1") {
+		t.Fatal("expected block when elapsed < interval")
+	}
+}
+
+func TestRateLimiterTokenRefillMultipleIntervals(t *testing.T) {
+	rl := newRateLimiter(5, 10, 50*time.Millisecond)
+
+	for i := 0; i < 10; i++ {
+		rl.allow("10.0.0.1")
+	}
+
+	// Sleep 3 intervals — should refill enough to allow multiple requests
+	time.Sleep(160 * time.Millisecond)
+	allowed := 0
+	for i := 0; i < 20; i++ {
+		if rl.allow("10.0.0.1") {
+			allowed++
+		}
+	}
+	if allowed < 5 {
+		t.Fatalf("expected at least 5 allowed after 3 intervals, got %d", allowed)
+	}
+	if allowed > 10 {
+		t.Fatalf("expected at most 10 allowed (burst cap), got %d", allowed)
+	}
+}
+
 func TestRateLimitMiddleware429(t *testing.T) {
 	handler := RateLimitMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)

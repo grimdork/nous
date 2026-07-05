@@ -162,6 +162,43 @@ func TestResolveSiteIDByHost(t *testing.T) {
 	}
 }
 
+func TestResolveSiteIDMultiSite(t *testing.T) {
+	f := newTestFixture(t)
+
+	// Create a second site with a different domain
+	site2, err := f.db.CreateSite("Second Site", "other.example.com", f.userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Request to first site's domain should return first site ID
+	r1 := httptest.NewRequest("GET", "/", nil)
+	r1.Host = "test.example.com"
+	r1.RemoteAddr = "127.0.0.1:12345"
+	id1 := f.handler.resolveSiteID(r1)
+	if id1 != f.siteID {
+		t.Fatalf("expected site ID %d for test.example.com, got %d", f.siteID, id1)
+	}
+
+	// Request to second site's domain should return second site ID
+	r2 := httptest.NewRequest("GET", "/", nil)
+	r2.Host = "other.example.com"
+	r2.RemoteAddr = "127.0.0.1:12345"
+	id2 := f.handler.resolveSiteID(r2)
+	if id2 != site2.ID {
+		t.Fatalf("expected site ID %d for other.example.com, got %d", site2.ID, id2)
+	}
+
+	// Unknown domain should fall back to first site (alphabetical by name: "Second Site" < "Test Site")
+	r3 := httptest.NewRequest("GET", "/", nil)
+	r3.Host = "unknown.com"
+	r3.RemoteAddr = "127.0.0.1:12345"
+	id3 := f.handler.resolveSiteID(r3)
+	if id3 != site2.ID {
+		t.Fatalf("expected fallback to site ID %d, got %d", site2.ID, id3)
+	}
+}
+
 func TestResolveSiteIDByHostFallback(t *testing.T) {
 	f := newTestFixture(t)
 

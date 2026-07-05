@@ -2,6 +2,7 @@ package template
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -138,6 +139,36 @@ func TestRenderString(t *testing.T) {
 	}
 	if !strings.Contains(result, "Login") {
 		t.Fatalf("expected Login in rendered output, got %s", result)
+	}
+}
+
+type errReturner struct{}
+
+func (errReturner) Fail() (string, error) {
+	return "", fmt.Errorf("intentional template error")
+}
+
+func TestRenderExecutionError(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "fail.gohtml"), []byte(`{{.Fail}}`), 0644)
+
+	e := New(templates.Core, dir)
+	var buf bytes.Buffer
+
+	err := e.Render(&buf, "fail.gohtml", errReturner{})
+	if err == nil {
+		t.Fatal("expected error from template execution")
+	}
+}
+
+func TestRenderStringExecutionError(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "fail.gohtml"), []byte(`{{.Fail}}`), 0644)
+
+	e := New(templates.Core, dir)
+	_, err := e.RenderString("fail.gohtml", errReturner{})
+	if err == nil {
+		t.Fatal("expected error from template execution")
 	}
 }
 
