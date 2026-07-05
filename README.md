@@ -47,6 +47,27 @@ nous --db /path/to/data.db
 # Open http://127.0.0.1:62208/_admin/ and log in
 ```
 
+For a running container, use `docker exec` or `podman exec`:
+
+```sh
+docker exec <container> nous --create-user email:password:admin
+podman exec <container> nous --create-user email:password:admin
+```
+
+If the database uses a non-default DSN, pass the same `--db` the container was started with.
+
+In Kubernetes:
+
+```sh
+kubectl exec <pod> -- nous --create-user email:password:admin
+```
+
+Or as a one-shot Job (needs the same DSN env vars as the deployment):
+
+```sh
+kubectl create job --image=<image> nous-bootstrap -- nous --create-user email:password:admin
+```
+
 ## Configuration
 
 All settings can be passed as CLI flags, environment variables, or both.
