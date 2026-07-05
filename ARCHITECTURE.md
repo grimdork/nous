@@ -300,7 +300,7 @@ All config is flag-based with `NOUS_*` environment variable fallbacks:
 | `--host` | `NOUS_HOST` | `127.0.0.1` | Listen address |
 | `--port` | `NOUS_PORT` | `62208` | Listen port |
 | `--db` | `NOUS_DSN` | `nous.db` | Database DSN |
-| `--data` | `NOUS_DATA_DIR` | `./data` | Data directory |
+| `--data` | `NOUS_DATA` | `./data` | Data directory |
 | `--admin-path` | `NOUS_ADMIN_PATH` | `/_admin/` | Admin URL prefix |
 | `--session-ttl` | `NOUS_SESSION_TTL` | `1440` | Session TTL (minutes) |
 | `--secure-cookies` | `NOUS_SECURE_COOKIES` | `false` | Secure cookie flag |
