@@ -85,6 +85,31 @@ func TestUpdateTheme(t *testing.T) {
 	}
 }
 
+func TestUpdateThemeWithPageTypes(t *testing.T) {
+	f := newTestFixture(t)
+	token := f.login(t)
+
+	f.request(t, "POST", "/_admin/api/themes", `{"name":"typefilter"}`, token)
+
+	// enabled_page_types triggers the page_types filtering logic
+	body := `{"enabled_page_types":"page,gallery"}`
+	w := f.request(t, "PUT", "/_admin/api/themes/typefilter", body, token)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestUpdateThemeWithPageTypesNonexistent(t *testing.T) {
+	f := newTestFixture(t)
+	token := f.login(t)
+
+	body := `{"enabled_page_types":"gallery"}`
+	w := f.request(t, "PUT", "/_admin/api/themes/nonexistent", body, token)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
 func TestDeleteTheme(t *testing.T) {
 	f := newTestFixture(t)
 	token := f.login(t)

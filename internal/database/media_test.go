@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"testing"
 
 	"github.com/grimdork/nous/internal/models"
@@ -112,6 +113,89 @@ func TestListMediaByIDsEmpty(t *testing.T) {
 	}
 	if items != nil {
 		t.Fatal("expected nil for empty IDs")
+	}
+}
+
+func TestReplaceMedia(t *testing.T) {
+	db := newTestDB(t)
+	u := createTestUser(t, db)
+	site := createTestSite(t, db, u.ID)
+
+	orig, err := db.CreateMedia(&models.Media{
+		SiteID:       site.ID,
+		Filename:     "old.jpg",
+		OriginalName: "Original Photo.jpg",
+		Path:         "media/old.jpg",
+		MimeType:     "image/jpeg",
+		SizeBytes:    1024,
+		Width:        800,
+		Height:       600,
+		UploadedBy:   u.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	newMed := &models.Media{
+		SiteID:       site.ID,
+		Filename:     "new.jpg",
+		OriginalName: "New Photo.jpg",
+		Path:         "media/new.jpg",
+		MimeType:     "image/jpeg",
+		SizeBytes:    2048,
+		Width:        1920,
+		Height:       1080,
+		UploadedBy:   u.ID,
+	}
+
+	res, err := db.ReplaceMedia(context.Background(), orig.ID, newMed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.OldPath != "media/old.jpg" {
+		t.Fatalf("expected old path media/old.jpg, got %s", res.OldPath)
+	}
+	if newMed.ID != orig.ID {
+		t.Fatalf("expected ID %d, got %d", orig.ID, newMed.ID)
+	}
+
+	// Verify media was updated
+	updated, err := db.GetMedia(orig.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Filename != "new.jpg" {
+		t.Fatalf("expected new.jpg, got %s", updated.Filename)
+	}
+	if updated.SizeBytes != 2048 {
+		t.Fatalf("expected 2048, got %d", updated.SizeBytes)
+	}
+	if updated.Width != 1920 {
+		t.Fatalf("expected 1920, got %d", updated.Width)
+	}
+
+	// Verify a version was created
+	versions, err := db.ListMediaVersions(orig.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(versions) != 1 {
+		t.Fatalf("expected 1 version, got %d", len(versions))
+	}
+	v := versions[0]
+	if v.Filename != "old.jpg" {
+		t.Fatalf("expected old filename in version, got %s", v.Filename)
+	}
+	if v.SizeBytes != 1024 {
+		t.Fatalf("expected 1024 in version, got %d", v.SizeBytes)
+	}
+}
+
+func TestReplaceMediaNonexistent(t *testing.T) {
+	db := newTestDB(t)
+	_, err := db.ReplaceMedia(context.Background(), 99999, &models.Media{})
+	if err == nil {
+		t.Fatal("expected error for nonexistent media")
 	}
 }
 

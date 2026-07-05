@@ -294,6 +294,86 @@ func TestGetMediaNonNumericID(t *testing.T) {
 	}
 }
 
+func TestRegenerateThumbnailsWithRealImage(t *testing.T) {
+	f := newTestFixture(t)
+	token := f.login(t)
+
+	// Create a valid JPEG on disk
+	img := image.NewNRGBA(image.Rect(0, 0, 50, 50))
+	var imgBuf bytes.Buffer
+	if err := jpeg.Encode(&imgBuf, img, &jpeg.Options{Quality: 80}); err != nil {
+		t.Fatal(err)
+	}
+	mediaDir := filepath.Join(f.cfg.DataDir, "sites", fmt.Sprint(f.siteID), "media")
+	if err := os.MkdirAll(mediaDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	imgPath := filepath.Join(mediaDir, "toregen.jpg")
+	if err := os.WriteFile(imgPath, imgBuf.Bytes(), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create a DB record with no thumbnail (simulating migration import or failed processing)
+	med, err := f.db.CreateMedia(&models.Media{
+		SiteID:     f.siteID,
+		Filename:   "toregen.jpg",
+		MimeType:   "image/jpeg",
+		Path:       "media/toregen.jpg",
+		SizeBytes:  int64(len(imgBuf.Bytes())),
+		UploadedBy: f.userID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	w := f.request(t, "POST", "/_admin/api/media/regenerate?site_id="+itos(f.siteID), "", token)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+
+	var resp struct {
+		Results []map[string]any `json:"results"`
+		Total   int              `json:"total"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Total != 1 {
+		t.Fatalf("expected total 1, got %d", resp.Total)
+	}
+	if len(resp.Results) != 1 {
+		t.Fatalf("expected 1 result, got %d", len(resp.Results))
+	}
+	r := resp.Results[0]
+	if status, ok := r["status"]; ok {
+		if status != "ok" {
+			t.Fatalf("expected ok status, got %v", status)
+		}
+	} else if errStr, ok := r["error"]; ok {
+		t.Fatalf("expected success, got error: %v", errStr)
+	} else {
+		t.Fatalf("unexpected result format: %v", r)
+	}
+
+	// Verify DB was updated
+	updated, err := f.db.GetMedia(med.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.ThumbnailPath == "" {
+		t.Fatal("expected thumbnail path to be set after regeneration")
+	}
+	if updated.Width != 50 || updated.Height != 50 {
+		t.Fatalf("expected 50x50, got %dx%d", updated.Width, updated.Height)
+	}
+
+	// Verify thumbnail file exists on disk
+	thumbFullPath := filepath.Join(f.cfg.DataDir, "sites", fmt.Sprint(f.siteID), updated.ThumbnailPath)
+	if _, err := os.Stat(thumbFullPath); os.IsNotExist(err) {
+		t.Fatalf("thumbnail file not found: %s", thumbFullPath)
+	}
+}
+
 func TestUploadMediaWithoutFile(t *testing.T) {
 	f := newTestFixture(t)
 	token := f.login(t)
