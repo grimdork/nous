@@ -60,6 +60,8 @@ All settings can be passed as CLI flags, environment variables, or both.
 | `--admin-path` | `NOUS_ADMIN_PATH` | `/_admin/` | Admin panel path |
 | `--session-ttl` | `NOUS_SESSION_TTL` | `1440` | Session TTL in minutes |
 | `--site-name` | `NOUS_SITE_NAME` | `My Site` | Default site name |
+| `--secure-cookies` | `NOUS_SECURE_COOKIES` | `false` | Set Secure flag on session and CSRF cookies |
+| `--single-site` | `NOUS_SINGLE_SITE` | `false` | Disable multisite features |
 
 Database DSNs starting with `postgres://` or `postgresql://` use PostgreSQL.
 Anything else (including empty) uses SQLite.
@@ -76,6 +78,7 @@ nous
 - `--dev` — Development mode (live template reloading, verbose logging)
 - `--verbose`, `-v` — Verbose output
 - `--version` — Print version and exit
+- `--create-user`, `-C` — Create user (`email:password:role`) and exit
 
 ## Import / Export
 
