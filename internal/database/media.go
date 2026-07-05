@@ -1,10 +1,62 @@
 package database
 
 import (
+	"context"
+	"database/sql"
 	"fmt"
 
 	"github.com/grimdork/nous/internal/models"
 )
+
+type ReplaceMediaResult struct {
+	OldPath string
+}
+
+func (db *DB) ReplaceMedia(ctx context.Context, replaceID int64, med *models.Media) (*ReplaceMediaResult, error) {
+	var result ReplaceMediaResult
+	err := db.WithTx(ctx, func(tx *sql.Tx) error {
+		var oldPath, oldFilename string
+		var oldSizeBytes int64
+		var oldUploadedBy int64
+		err := tx.QueryRow(db.BuildQuery(
+			`SELECT path, filename, size_bytes, uploaded_by FROM media WHERE id = ?`,
+		), db.toDriverArgs([]any{replaceID})...).Scan(&oldPath, &oldFilename, &oldSizeBytes, &oldUploadedBy)
+		if err != nil {
+			return err
+		}
+		result.OldPath = oldPath
+
+		var versionCount int
+		tx.QueryRow(db.BuildQuery(
+			`SELECT COUNT(*) FROM media_versions WHERE media_id = ?`,
+		), db.toDriverArgs([]any{replaceID})...).Scan(&versionCount)
+		versionCount++
+
+		_, err = tx.Exec(db.BuildQuery(
+			`INSERT INTO media_versions (media_id, version, filename, path, size_bytes, uploaded_by)
+			 VALUES (?, ?, ?, ?, ?, ?)`,
+		), db.toDriverArgs([]any{replaceID, versionCount, oldFilename, oldPath, oldSizeBytes, oldUploadedBy})...)
+		if err != nil {
+			return fmt.Errorf("creating media version: %w", err)
+		}
+
+		_, err = tx.Exec(db.BuildQuery(
+			`UPDATE media SET filename=?, original_name=?, path=?, mime_type=?, size_bytes=?, width=?, height=?, thumbnail_path=?, alt_text=?, description=?, folder_id=?
+			 WHERE id=?`,
+		), db.toDriverArgs([]any{med.Filename, med.OriginalName, med.Path, med.MimeType, med.SizeBytes,
+			med.Width, med.Height, med.ThumbnailPath, med.AltText, med.Description, med.FolderID, replaceID})...)
+		if err != nil {
+			return fmt.Errorf("updating media: %w", err)
+		}
+
+		med.ID = replaceID
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
 
 func (db *DB) CreateMedia(m *models.Media) (*models.Media, error) {
 	created := &models.Media{}

@@ -6,6 +6,8 @@ import (
 	"time"
 )
 
+const cleanupInterval = 5 * time.Minute
+
 type rateLimiter struct {
 	mu       sync.Mutex
 	buckets  map[string]*bucket
@@ -19,28 +21,36 @@ type bucket struct {
 	lastCheck time.Time
 }
 
-func newRateLimiter(rate, burst int) *rateLimiter {
+func newRateLimiter(rate, burst int, interval ...time.Duration) *rateLimiter {
+	d := time.Second
+	if len(interval) > 0 {
+		d = interval[0]
+	}
 	rl := &rateLimiter{
 		buckets:  make(map[string]*bucket),
 		rate:     rate,
 		burst:    burst,
-		interval: time.Second,
+		interval: d,
 	}
-	go rl.cleanup()
+	go rl.cleanupLoop()
 	return rl
 }
 
-func (rl *rateLimiter) cleanup() {
-	ticker := time.NewTicker(5 * time.Minute)
+func (rl *rateLimiter) cleanupLoop() {
+	ticker := time.NewTicker(cleanupInterval)
 	defer ticker.Stop()
 	for range ticker.C {
-		rl.mu.Lock()
-		for ip, b := range rl.buckets {
-			if time.Since(b.lastCheck) > 5*time.Minute {
-				delete(rl.buckets, ip)
-			}
+		rl.cleanupExpired()
+	}
+}
+
+func (rl *rateLimiter) cleanupExpired() {
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	for ip, b := range rl.buckets {
+		if time.Since(b.lastCheck) > cleanupInterval {
+			delete(rl.buckets, ip)
 		}
-		rl.mu.Unlock()
 	}
 }
 

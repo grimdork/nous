@@ -1,6 +1,9 @@
 package database
 
 import (
+	"context"
+	"database/sql"
+	"fmt"
 	"testing"
 
 	"github.com/grimdork/nous/internal/models"
@@ -36,6 +39,46 @@ func createTestSite(t *testing.T, db *DB, ownerID int64) *models.Site {
 		t.Fatalf("creating test site: %s", err)
 	}
 	return site
+}
+
+func TestWithTxCommit(t *testing.T) {
+	db := newTestDB(t)
+
+	err := db.WithTx(context.Background(), func(tx *sql.Tx) error {
+		_, err := tx.Exec("SELECT 1")
+		return err
+	})
+	if err != nil {
+		t.Fatalf("commit: %s", err)
+	}
+}
+
+func TestWithTxRollback(t *testing.T) {
+	db := newTestDB(t)
+
+	// Create a user inside a transaction, then roll back
+	u := createTestUser(t, db)
+	userID := u.ID
+
+	err := db.WithTx(context.Background(), func(tx *sql.Tx) error {
+		_, err := tx.Exec("UPDATE users SET display_name = ? WHERE id = ?", "Rolled Back", userID)
+		if err != nil {
+			return err
+		}
+		return fmt.Errorf("force rollback")
+	})
+	if err == nil {
+		t.Fatal("expected error")
+	}
+
+	// Verify the update was rolled back
+	user, err := db.GetUserByID(userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if user.DisplayName == "Rolled Back" {
+		t.Fatal("expected rollback to revert the update")
+	}
 }
 
 func TestPrepareQ(t *testing.T) {
@@ -88,6 +131,83 @@ func TestDetectDriver(t *testing.T) {
 				t.Errorf("detectDriver(%q) dsn = %q, want %q", tt.dsn, dsn, tt.wantDSN)
 			}
 		})
+	}
+}
+
+func TestMigrationIdempotency(t *testing.T) {
+	db := newTestDB(t)
+	// RunMigrations already ran in newTestDB, running again should be a no-op
+	if err := db.RunMigrations(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMigrationAlreadyApplied(t *testing.T) {
+	db := newTestDB(t)
+	// Run a custom migration
+	err := db.runMigration(999, "SELECT 1;", "SELECT 1;")
+	if err != nil {
+		t.Fatalf("first run: %s", err)
+	}
+	// Running again should hit count > 0 and return nil
+	err = db.runMigration(999, "SELECT 1;", "SELECT 1;")
+	if err != nil {
+		t.Fatalf("second run: %s", err)
+	}
+}
+
+func TestMigrationSQLForgiveness(t *testing.T) {
+	db := newTestDB(t)
+	sql := "ALTER TABLE sites ADD COLUMN test_col TEXT;"
+	err := db.runMigration(998, sql, sql)
+	if err != nil {
+		t.Fatalf("first run: %s", err)
+	}
+	// Delete the record so it runs again and hits duplicate column
+	_, err = db.ExecQ("DELETE FROM schema_migrations WHERE version = ?", 998)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = db.runMigration(998, sql, sql)
+	if err != nil {
+		t.Fatalf("forgiveness test: %s", err)
+	}
+}
+
+func TestMigrationInvalidSQL(t *testing.T) {
+	db := newTestDB(t)
+	err := db.runMigration(997, "INVALID SQL;", "INVALID SQL;")
+	if err == nil {
+		t.Fatal("expected error for invalid SQL")
+	}
+}
+
+func TestMigrationRecordingError(t *testing.T) {
+	db := newTestDB(t)
+	sql := "SELECT 1;"
+
+	// First run should succeed and record the migration
+	err := db.runMigration(996, sql, sql)
+	if err != nil {
+		t.Fatalf("first run: %s", err)
+	}
+
+	// Delete the migration record so next run tries to execute again
+	_, err = db.ExecQ("DELETE FROM schema_migrations WHERE version = ?", 996)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Now make recording fail by dropping the schema_migrations table
+	_, err = db.Exec("DROP TABLE schema_migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Run migration again — SQL execution succeeds but recording fails
+	err = db.runMigration(996, sql, sql)
+	if err == nil {
+		t.Fatal("expected error for recording failure")
 	}
 }
 

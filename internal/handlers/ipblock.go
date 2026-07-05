@@ -28,14 +28,18 @@ func (b *IPBlocker) cleanup() {
 	ticker := time.NewTicker(5 * time.Minute)
 	defer ticker.Stop()
 	for range ticker.C {
-		b.mu.Lock()
-		now := time.Now()
-		for ip, expires := range b.cache {
-			if !expires.IsZero() && expires.Before(now) {
-				delete(b.cache, ip)
-			}
+		b.cleanupExpired()
+	}
+}
+
+func (b *IPBlocker) cleanupExpired() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	now := time.Now()
+	for ip, expires := range b.cache {
+		if !expires.IsZero() && expires.Before(now) {
+			delete(b.cache, ip)
 		}
-		b.mu.Unlock()
 	}
 }
 

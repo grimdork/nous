@@ -3,7 +3,11 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -156,6 +160,90 @@ func TestThemeExportNonexistent(t *testing.T) {
 	w := f.request(t, "GET", "/_admin/api/themes/export?name=nonexistent", "", token)
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestListThemesSkipsMalformedJSON(t *testing.T) {
+	f := newTestFixture(t)
+	token := f.login(t)
+
+	// Create an on-disk theme directory with malformed theme.json
+	themeDir := filepath.Join(f.cfg.DataDir, "themes", "broken-theme")
+	if err := os.MkdirAll(themeDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(themeDir, "theme.json"), []byte("{invalid json}"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	w := f.request(t, "GET", "/_admin/api/themes", "", token)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	// Should not include the broken theme
+	if strings.Contains(w.Body.String(), "broken-theme") {
+		t.Fatal("broken theme should be excluded from listing")
+	}
+}
+
+func TestDeleteThemeInUse(t *testing.T) {
+	f := newTestFixture(t)
+	token := f.login(t)
+
+	// Create a theme first
+	f.request(t, "POST", "/_admin/api/themes", `{"name":"inuse-theme"}`, token)
+
+	// Set the site to use this theme via DB
+	if err := f.db.UpdateSite(f.siteID, "Test Site", "test.example.com", "inuse-theme"); err != nil {
+		t.Fatal(err)
+	}
+
+	w := f.request(t, "DELETE", "/_admin/api/themes/inuse-theme", "", token)
+	if w.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestListThemesConcurrent(t *testing.T) {
+	f := newTestFixture(t)
+
+	var wg sync.WaitGroup
+	for i := 0; i < 10; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			w := httptest.NewRecorder()
+			r := httptest.NewRequest("GET", "/_admin/api/themes", nil)
+			f.handler.listThemes(w, r)
+			if w.Code != http.StatusOK {
+				t.Errorf("expected 200, got %d", w.Code)
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+func TestListThemesWithMissingThemeJSON(t *testing.T) {
+	f := newTestFixture(t)
+	token := f.login(t)
+
+	// Create a theme directory with no theme.json at all
+	themeDir := filepath.Join(f.cfg.DataDir, "themes", "missing-json")
+	if err := os.MkdirAll(themeDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	// Write some other file but no theme.json
+	if err := os.WriteFile(filepath.Join(themeDir, "main.css"), []byte("body{}"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	w := f.request(t, "GET", "/_admin/api/themes", "", token)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	// Should not include the theme without theme.json
+	if strings.Contains(w.Body.String(), "missing-json") {
+		t.Fatal("theme without theme.json should be excluded from listing")
 	}
 }
 

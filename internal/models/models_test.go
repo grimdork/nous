@@ -161,6 +161,100 @@ func TestTimestampValue(t *testing.T) {
 	}
 }
 
+func TestTimestampScanByteSlice(t *testing.T) {
+	var ts Timestamp
+	if err := ts.Scan([]byte("2024-01-15T10:30:00Z")); err != nil {
+		t.Fatal(err)
+	}
+	if ts.Year() != 2024 || ts.Month() != 1 || ts.Day() != 15 {
+		t.Fatalf("unexpected date: %s", ts.Time)
+	}
+}
+
+func TestTimestampScanDefaultType(t *testing.T) {
+	var ts Timestamp
+	err := ts.Scan(42)
+	if err == nil {
+		t.Fatal("expected error for int scan")
+	}
+}
+
+func TestTimestampScanWithTimezone(t *testing.T) {
+	var ts Timestamp
+	if err := ts.Scan("2024-01-15T10:30:00-05:00"); err != nil {
+		t.Fatal(err)
+	}
+	want := time.Date(2024, 1, 15, 15, 30, 0, 0, time.UTC)
+	if !ts.Time.Equal(want) {
+		t.Fatalf("got %v, want %v", ts.Time, want)
+	}
+}
+
+func TestTimestampScanNanosecondWithOffset(t *testing.T) {
+	var ts Timestamp
+	if err := ts.Scan("2024-01-15T10:30:00.123456789-05:00"); err != nil {
+		t.Fatal(err)
+	}
+	want := time.Date(2024, 1, 15, 15, 30, 0, 123456789, time.UTC)
+	if !ts.Time.Equal(want) {
+		t.Fatalf("got %v, want %v", ts.Time, want)
+	}
+}
+
+func TestTimestampScanSpaceSeparator(t *testing.T) {
+	var ts Timestamp
+	if err := ts.Scan("2024-01-15 15:04:05"); err != nil {
+		t.Fatal(err)
+	}
+	if ts.Year() != 2024 || ts.Month() != 1 || ts.Day() != 15 {
+		t.Fatalf("unexpected date: %s", ts.Time)
+	}
+}
+
+func TestTimestampScanDST(t *testing.T) {
+	// Spring-forward day: 2024-03-10 in US Eastern
+	// 1:30 AM EST (before transition)
+	var before Timestamp
+	if err := before.Scan("2024-03-10T01:30:00-05:00"); err != nil {
+		t.Fatal(err)
+	}
+	want := time.Date(2024, 3, 10, 6, 30, 0, 0, time.UTC)
+	if !before.Time.Equal(want) {
+		t.Fatalf("got %v, want %v", before.Time, want)
+	}
+
+	// 3:30 AM EDT (after transition)
+	var after Timestamp
+	if err := after.Scan("2024-03-10T03:30:00-04:00"); err != nil {
+		t.Fatal(err)
+	}
+	want = time.Date(2024, 3, 10, 7, 30, 0, 0, time.UTC)
+	if !after.Time.Equal(want) {
+		t.Fatalf("got %v, want %v", after.Time, want)
+	}
+}
+
+func TestTimestampScanPreEpoch(t *testing.T) {
+	var ts Timestamp
+	if err := ts.Scan("1969-07-20T20:17:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	if ts.Year() != 1969 || ts.Month() != 7 {
+		t.Fatalf("unexpected date: %s", ts.Time)
+	}
+}
+
+func TestTimestampScanLargeInt64(t *testing.T) {
+	var ts Timestamp
+	// year 5138
+	if err := ts.Scan(int64(100000000000)); err != nil {
+		t.Fatal(err)
+	}
+	if ts.Time.Year() != 5138 {
+		t.Fatalf("unexpected year: %d", ts.Time.Year())
+	}
+}
+
 func TestSidebarModeOrDefault(t *testing.T) {
 	p := &Page{}
 	if got := p.SidebarModeOrDefault(); got != "categories" {

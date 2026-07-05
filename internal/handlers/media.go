@@ -252,31 +252,14 @@ func (h *Handler) uploadMedia(w http.ResponseWriter, r *http.Request, siteID int
 		}
 
 		if replaceID > 0 {
-			existing, err := h.db.GetMedia(replaceID)
+			res, err := h.db.ReplaceMedia(r.Context(), replaceID, med)
 			if err != nil {
 				os.Remove(dst)
 				notFound(w, "Original media")
 				return
 			}
-
-			srcPath := filepath.Join(h.cfg.DataDir, "sites", fmt.Sprint(siteID), existing.Path)
-			mv := &models.MediaVersion{
-				MediaID:    existing.ID,
-				Version:    1,
-				Filename:   existing.Filename,
-				Path:       existing.Path,
-				SizeBytes:  existing.SizeBytes,
-				UploadedBy: existing.UploadedBy,
-			}
-
-			versions, verr := h.db.ListMediaVersions(existing.ID)
-			if verr == nil {
-				mv.Version = len(versions) + 1
-			}
-
-			h.db.CreateMediaVersion(mv)
+			srcPath := filepath.Join(h.cfg.DataDir, "sites", fmt.Sprint(siteID), res.OldPath)
 			os.Remove(srcPath)
-			med.ID = replaceID
 		}
 
 		if media.IsImage(med.MimeType) {
@@ -291,11 +274,6 @@ func (h *Handler) uploadMedia(w http.ResponseWriter, r *http.Request, siteID int
 		}
 
 		if replaceID > 0 {
-			if err := h.db.UpdateMedia(med); err != nil {
-				os.Remove(dst)
-				serverError(w, err)
-				return
-			}
 			writeJSON(w, http.StatusOK, map[string]any{"media": med})
 			return
 		}

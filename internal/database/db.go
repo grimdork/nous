@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"os"
@@ -106,6 +107,18 @@ func (db *DB) QueryRowQ(query string, args ...any) *sql.Row {
 
 func (db *DB) PrepareQ(query string) (*sql.Stmt, error) {
 	return db.Prepare(db.BuildQuery(query))
+}
+
+func (db *DB) WithTx(ctx context.Context, fn func(*sql.Tx) error) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func detectDriver(dsn string) (string, string) {
