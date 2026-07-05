@@ -79,6 +79,26 @@ func TestDeleteNavbar(t *testing.T) {
 	}
 }
 
+func TestNavbarGetByIDNotFound(t *testing.T) {
+	f := newTestFixture(t)
+	token := f.login(t)
+
+	w := f.request(t, "GET", "/_admin/api/navbars/99999", "", token)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestNavbarsMethodNotAllowed(t *testing.T) {
+	f := newTestFixture(t)
+	token := f.login(t)
+
+	w := f.request(t, "TRACE", "/_admin/api/navbars", "", token)
+	if w.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("expected 405, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
 func TestCreateNavbarItem(t *testing.T) {
 	f := newTestFixture(t)
 	token := f.login(t)

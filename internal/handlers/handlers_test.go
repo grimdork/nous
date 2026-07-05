@@ -13,6 +13,7 @@ import (
 	"github.com/grimdork/nous/internal/session"
 	"github.com/grimdork/nous/internal/template"
 	"github.com/grimdork/nous/templates"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type testFixture struct {
@@ -39,7 +40,11 @@ func newTestFixture(t *testing.T) *testFixture {
 		t.Fatalf("running migrations: %s", err)
 	}
 
-	user, err := db.CreateUser("admin@test.com", "$2a$10$dummyhash", "Admin", "admin")
+	hash, err := bcrypt.GenerateFromPassword([]byte("adminpass"), bcrypt.DefaultCost)
+	if err != nil {
+		t.Fatalf("generating hash: %s", err)
+	}
+	user, err := db.CreateUser("admin@test.com", string(hash), "Admin", "admin")
 	if err != nil {
 		t.Fatalf("creating user: %s", err)
 	}
