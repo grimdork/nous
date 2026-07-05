@@ -192,6 +192,25 @@ func TestCompose(t *testing.T) {
 	}
 }
 
+func TestComposeParseError(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "bad.gohtml"), []byte(`{{define "bad"}}{{.NoSuchField}}{{end}}`), 0644)
+
+	e := New(templates.Core, dir)
+	_, err := e.Compose([]string{"bad.gohtml"}, "{{template \"bad\" .}}")
+	if err != nil {
+		// Expected error — parse may succeed here since .NoSuchField is valid syntax
+		// The error may also come from ExecuteTemplate, not from Compose
+	}
+
+	// Test with genuinely invalid syntax (unclosed action)
+	os.WriteFile(filepath.Join(dir, "invalid.gohtml"), []byte(`{{define "inv"}}{{.Name`), 0644)
+	_, err = e.Compose([]string{"invalid.gohtml"}, "hello {{.Name}}")
+	if err == nil {
+		t.Fatal("expected error for invalid template syntax")
+	}
+}
+
 func TestComposeMissingComponent(t *testing.T) {
 	dir := t.TempDir()
 	e := New(templates.Core, dir)

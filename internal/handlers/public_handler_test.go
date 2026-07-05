@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -112,5 +113,129 @@ func TestServeStaticAdminContentCSS(t *testing.T) {
 	w := f.request(t, "GET", "/_admin/static/content.css", "", "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestServePublicWelcome(t *testing.T) {
+	f := newTestFixture(t)
+
+	w := f.request(t, "GET", "/", "", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), "Welcome to Nous") {
+		t.Fatalf("expected welcome page, got %s", w.Body.String())
+	}
+}
+
+func TestServePublicWithIndexHTML(t *testing.T) {
+	f := newTestFixture(t)
+
+	publicDir := filepath.Join(f.cfg.DataDir, "sites", itos(f.siteID), "public")
+	if err := os.MkdirAll(publicDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	indexHTML := "<html><body>Published Site</body></html>"
+	if err := os.WriteFile(filepath.Join(publicDir, "index.html"), []byte(indexHTML), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	w := f.request(t, "GET", "/", "", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), "Published Site") {
+		t.Fatalf("expected published site content, got %s", w.Body.String())
+	}
+}
+
+func TestResolveSiteIDByHost(t *testing.T) {
+	f := newTestFixture(t)
+
+	r := httptest.NewRequest("GET", "/", nil)
+	r.Host = "test.example.com"
+	r.RemoteAddr = "127.0.0.1:12345"
+
+	siteID := f.handler.resolveSiteID(r)
+	if siteID != f.siteID {
+		t.Fatalf("expected site ID %d, got %d", f.siteID, siteID)
+	}
+}
+
+func TestResolveSiteIDByHostFallback(t *testing.T) {
+	f := newTestFixture(t)
+
+	r := httptest.NewRequest("GET", "/", nil)
+	r.Host = "unknown.example.com"
+	r.RemoteAddr = "127.0.0.1:12345"
+
+	siteID := f.handler.resolveSiteID(r)
+	// Falls back to the only site in the DB
+	if siteID != f.siteID {
+		t.Fatalf("expected site ID %d (fallback), got %d", f.siteID, siteID)
+	}
+}
+
+func TestPostsListWithTag(t *testing.T) {
+	f := newTestFixture(t)
+	token := f.login(t)
+
+	// Create a tag
+	w := f.request(t, "POST", "/_admin/api/tags?site_id="+itos(f.siteID),
+		`{"name":"Golang","slug":"golang"}`, token)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("expected 201 creating tag, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// Create a published post with the tag
+	w2 := f.request(t, "POST", "/_admin/api/pages?site_id="+itos(f.siteID),
+		`{"title":"Go Post","slug":"go-post","type":"post","status":"published","content":"<p>Go</p>","tag_ids":[1]}`,
+		token)
+	if w2.Code != http.StatusCreated {
+		t.Fatalf("expected 201 creating post, got %d: %s", w2.Code, w2.Body.String())
+	}
+
+	w3 := f.request(t, "GET", "/_posts?tag=golang", "", "")
+	if w3.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w3.Code, w3.Body.String())
+	}
+	if !strings.Contains(w3.Body.String(), "Go Post") {
+		t.Fatalf("expected tagged post in response, got %s", w3.Body.String())
+	}
+}
+
+func TestPostsListLoadMore(t *testing.T) {
+	f := newTestFixture(t)
+	token := f.login(t)
+
+	// Create 6 posts (default limit is 5) to trigger load-more
+	for i := 1; i <= 6; i++ {
+		w := f.request(t, "POST", "/_admin/api/pages?site_id="+itos(f.siteID),
+			`{"title":"Post `+itos(int64(i))+`","slug":"post-`+itos(int64(i))+`","type":"post","status":"published","content":"<p>Content</p>"}`,
+			token)
+		if w.Code != http.StatusCreated {
+			t.Fatalf("expected 201 creating post %d, got %d: %s", i, w.Code, w.Body.String())
+		}
+	}
+
+	w := f.request(t, "GET", "/_posts", "", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), "Load more") {
+		t.Fatalf("expected load-more button, got %s", w.Body.String())
+	}
+}
+
+func TestPostsListWithCategoryNoResults(t *testing.T) {
+	f := newTestFixture(t)
+
+	// No posts exist for category=tech
+	w := f.request(t, "GET", "/_posts?category=tech", "", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), "No posts found for this filter") {
+		t.Fatalf("expected no-posts message, got %s", w.Body.String())
 	}
 }
