@@ -1,11 +1,12 @@
 package handlers
 
 import (
-	"log"
 	"net/http"
+	"os"
 	"sync"
 	"time"
 
+	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/database"
 )
 
@@ -72,7 +73,7 @@ func (b *IPBlocker) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ip := clientIP(r)
 		if b.IsBlocked(ip) {
-			log.Printf("Blocked request from %s", ip)
+			fx.Flogln(os.Stderr, "Blocked request from {}", ip)
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}

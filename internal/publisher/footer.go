@@ -2,8 +2,10 @@ package publisher
 
 import (
 	"html/template"
-	"log"
+	"os"
 	"strings"
+
+	"github.com/grimdork/climate/fx"
 )
 
 func matchFooterType(typeFilter, pageType string) bool {
@@ -21,7 +23,7 @@ func matchFooterType(typeFilter, pageType string) bool {
 func (p *Publisher) loadFooter(siteID int64) (template.HTML, string) {
 	settings, err := p.db.GetAllSettings(siteID)
 	if err != nil {
-		log.Printf("Error loading settings for site %d footer: %s", siteID, err)
+		fx.Flogln(os.Stderr, "Error loading settings for site {} footer: {}", siteID, err)
 	}
 	footerHTML := ""
 	typeFilter := ""

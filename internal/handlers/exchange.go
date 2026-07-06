@@ -3,12 +3,12 @@ package handlers
 import (
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/exchange"
 	"github.com/grimdork/nous/internal/models"
 )
@@ -94,9 +94,9 @@ func (h *Handler) handleImport(w http.ResponseWriter, r *http.Request, user *mod
 			err = fmt.Errorf("unsupported format: %s", format)
 		}
 		if err != nil {
-			log.Printf("Import error: %s", err)
+			fx.Flogln(os.Stderr, "Import error: {}", err)
 		} else {
-			log.Printf("Import complete: %s", header.Filename)
+			fx.Flogln(os.Stderr, "Import complete: {}", header.Filename)
 		}
 	}()
 

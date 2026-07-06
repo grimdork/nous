@@ -3,11 +3,11 @@ package publisher
 import (
 	"fmt"
 	"html/template"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/models"
 )
 
@@ -86,39 +86,39 @@ func (p *Publisher) PublishPage(page *models.Page) error {
 
 	cats, err := p.db.GetPageCategories(page.ID)
 	if err != nil {
-		log.Printf("Error loading categories for page %d: %s", page.ID, err)
+		fx.Flogln(os.Stderr, "Error loading categories for page {}: {}", page.ID, err)
 	}
 	tags, err := p.db.GetPageTags(page.ID)
 	if err != nil {
-		log.Printf("Error loading tags for page %d: %s", page.ID, err)
+		fx.Flogln(os.Stderr, "Error loading tags for page {}: {}", page.ID, err)
 	}
 	author, err := p.db.GetUserByID(page.AuthorID)
 	if err != nil {
-		log.Printf("Error loading author %d for page %d: %s", page.AuthorID, page.ID, err)
+		fx.Flogln(os.Stderr, "Error loading author {} for page {}: {}", page.AuthorID, page.ID, err)
 	}
 	site, err := p.db.GetSite(siteID)
 	if err != nil {
-		log.Printf("Error loading site %d for page %d: %s", siteID, page.ID, err)
+		fx.Flogln(os.Stderr, "Error loading site {} for page {}: {}", siteID, page.ID, err)
 	}
 	settings, err := p.db.GetAllSettings(siteID)
 	if err != nil {
-		log.Printf("Error loading settings for site %d (page %d): %s", siteID, page.ID, err)
+		fx.Flogln(os.Stderr, "Error loading settings for site {} (page {}): {}", siteID, page.ID, err)
 	}
 
 	var galleryData *GalleryTemplateData
 	if page.Type == "gallery" && page.GalleryID != nil {
 		g, err := p.db.GetGallery(*page.GalleryID)
 		if err != nil {
-			log.Printf("Error loading gallery %d for page %d: %s", *page.GalleryID, page.ID, err)
+			fx.Flogln(os.Stderr, "Error loading gallery {} for page {}: {}", *page.GalleryID, page.ID, err)
 		} else {
 			galleryData = &GalleryTemplateData{Gallery: *g}
 			galleryData.Categories, err = p.db.ListGalleryCategories(g.ID)
 			if err != nil {
-				log.Printf("Error loading gallery categories for gallery %d: %s", g.ID, err)
+				fx.Flogln(os.Stderr, "Error loading gallery categories for gallery {}: {}", g.ID, err)
 			}
 			gmItems, err := p.db.ListGalleryMedia(g.ID, nil)
 			if err != nil {
-				log.Printf("Error loading gallery media items for gallery %d: %s", g.ID, err)
+				fx.Flogln(os.Stderr, "Error loading gallery media items for gallery {}: {}", g.ID, err)
 			} else {
 				var mediaIDs []int64
 				for _, gm := range gmItems {
@@ -127,7 +127,7 @@ func (p *Publisher) PublishPage(page *models.Page) error {
 				if len(mediaIDs) > 0 {
 					mediaList, err := p.db.ListMediaByIDs(mediaIDs)
 					if err != nil {
-						log.Printf("Error loading media for gallery %d: %s", g.ID, err)
+						fx.Flogln(os.Stderr, "Error loading media for gallery {}: {}", g.ID, err)
 					} else {
 						galleryData.Media = mediaList
 					}
@@ -155,7 +155,7 @@ func (p *Publisher) PublishPage(page *models.Page) error {
 	}
 	sidebarData, err := p.db.ListSidebars(siteID)
 	if err != nil {
-		log.Printf("Error loading sidebars for site %d (page %d): %s", siteID, page.ID, err)
+		fx.Flogln(os.Stderr, "Error loading sidebars for site {} (page {}): {}", siteID, page.ID, err)
 	}
 
 	var currentURL string
@@ -208,7 +208,7 @@ func (p *Publisher) PublishPage(page *models.Page) error {
 	if sidebarMode == "categories" {
 		cats, err := p.db.ListCategories(siteID)
 		if err != nil {
-			log.Printf("Error loading categories for site %d (page %d): %s", siteID, page.ID, err)
+			fx.Flogln(os.Stderr, "Error loading categories for site {} (page {}): {}", siteID, page.ID, err)
 		}
 		if len(cats) > 0 {
 			data["AllCategories"] = cats

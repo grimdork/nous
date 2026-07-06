@@ -2,11 +2,12 @@ package handlers
 
 import (
 	"encoding/json"
-	"log"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 
+	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/models"
 )
 
@@ -125,7 +126,7 @@ func badRequest(w http.ResponseWriter, msg string) {
 func (h *Handler) triggerPublish(siteID int64) {
 	if h.publisher != nil {
 		if err := h.publisher.PublishSite(siteID); err != nil {
-			log.Printf("Publish error: %s", err)
+			fx.Flogln(os.Stderr, "Publish error: {}", err)
 		}
 	}
 }

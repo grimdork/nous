@@ -2,13 +2,13 @@ package handlers
 
 import (
 	"encoding/json"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
+	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/models"
 )
 
@@ -259,7 +259,7 @@ func (h *Handler) createTheme(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.tmpl.CopyEmbeddedTheme(source, themeDir); err != nil {
-		log.Printf("Error copying source theme: %s", err)
+		fx.Flogln(os.Stderr, "Error copying source theme: {}", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to copy theme files"})
 		return
 	}
@@ -393,7 +393,7 @@ func (h *Handler) deleteTheme(w http.ResponseWriter, r *http.Request, name strin
 	}
 
 	if err := os.RemoveAll(themeDir); err != nil {
-		log.Printf("Error removing theme directory: %s", err)
+		fx.Flogln(os.Stderr, "Error removing theme directory: {}", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to remove theme directory"})
 		return
 	}

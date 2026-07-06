@@ -1,13 +1,13 @@
 package cmd
 
 import (
-	"log"
 	"net/http"
 	_ "net/http/pprof"
 	"os"
 	"os/signal"
 	"syscall"
 
+	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/config"
 	"github.com/grimdork/nous/internal/database"
 	"github.com/grimdork/nous/internal/handlers"
@@ -54,14 +54,15 @@ func Serve(cfg *config.Config, db *database.DB) error {
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 
 	go func() {
-		log.Printf("nous serving on %s", cfg.ListenAddr())
+		fx.Fprintln(os.Stderr, "{info}nous serving on{/} {}", cfg.ListenAddr())
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("server error: %s", err)
+			fx.Flogln(os.Stderr, "server error: {}", err)
+			os.Exit(1)
 		}
 	}()
 
 	<-quit
-	log.Println("shutting down...")
+	fx.Fprintln(os.Stderr, "{warning}shutting down...{/}")
 	server.Close()
 	return nil
 }

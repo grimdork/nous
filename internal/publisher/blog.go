@@ -2,10 +2,10 @@ package publisher
 
 import (
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 
+	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/models"
 )
 
@@ -48,7 +48,7 @@ func (p *Publisher) publishBlogFront(siteID int64, allPages []models.Page) error
 
 	homePage, err := p.db.GetHomePage(siteID)
 	if err != nil {
-		log.Printf("Error loading home page for site %d: %s", siteID, err)
+		fx.Flogln(os.Stderr, "Error loading home page for site {}: {}", siteID, err)
 	}
 	if homePage != nil {
 		outDir = filepath.Join(outDir, "blog")
@@ -75,16 +75,16 @@ func (p *Publisher) publishBlogFront(siteID int64, allPages []models.Page) error
 
 	site, err := p.db.GetSite(siteID)
 	if err != nil {
-		log.Printf("Error loading site %d for blog front: %s", siteID, err)
+		fx.Flogln(os.Stderr, "Error loading site {} for blog front: {}", siteID, err)
 	}
 	settings, err := p.db.GetAllSettings(siteID)
 	if err != nil {
-		log.Printf("Error loading settings for site %d blog front: %s", siteID, err)
+		fx.Flogln(os.Stderr, "Error loading settings for site {} blog front: {}", siteID, err)
 	}
 	navData := p.loadNavbars(siteID, "blog")
 	sidebarData, err := p.db.ListSidebars(siteID)
 	if err != nil {
-		log.Printf("Error loading sidebars for site %d blog front: %s", siteID, err)
+		fx.Flogln(os.Stderr, "Error loading sidebars for site {} blog front: {}", siteID, err)
 	}
 
 	var currentURL string
@@ -159,7 +159,7 @@ func (p *Publisher) loadBlogWidgets(siteID int64) map[string]any {
 	out := make(map[string]any)
 	settings, err := p.db.GetAllSettings(siteID)
 	if err != nil {
-		log.Printf("Error loading settings for site %d blog widgets: %s", siteID, err)
+		fx.Flogln(os.Stderr, "Error loading settings for site {} blog widgets: {}", siteID, err)
 	}
 
 	showRecent := true
@@ -183,7 +183,7 @@ func (p *Publisher) loadBlogWidgets(siteID int64) map[string]any {
 	if showRecent {
 		recent, err := p.db.ListRecentPosts(siteID, recentCount)
 		if err != nil {
-			log.Printf("Error loading recent posts for site %d: %s", siteID, err)
+			fx.Flogln(os.Stderr, "Error loading recent posts for site {}: {}", siteID, err)
 		} else {
 			out["RecentPosts"] = recent
 		}
@@ -192,7 +192,7 @@ func (p *Publisher) loadBlogWidgets(siteID int64) map[string]any {
 	if showCategories {
 		cats, err := p.db.ListCategories(siteID)
 		if err != nil {
-			log.Printf("Error loading categories for site %d: %s", siteID, err)
+			fx.Flogln(os.Stderr, "Error loading categories for site {}: {}", siteID, err)
 		} else {
 			out["AllCategories"] = cats
 		}
@@ -201,7 +201,7 @@ func (p *Publisher) loadBlogWidgets(siteID int64) map[string]any {
 	if showArchive {
 		archive, err := p.db.GetArchiveMonths(siteID)
 		if err != nil {
-			log.Printf("Error loading archive months for site %d: %s", siteID, err)
+			fx.Flogln(os.Stderr, "Error loading archive months for site {}: {}", siteID, err)
 		} else {
 			out["Archive"] = archive
 		}

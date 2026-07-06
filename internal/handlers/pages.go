@@ -2,10 +2,11 @@ package handlers
 
 import (
 	"fmt"
-	"log"
 	"net/http"
+	"os"
 	"strconv"
 
+	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/models"
 )
 
@@ -106,7 +107,7 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 		}
 		if h.publisher != nil && created.Status == "published" {
 			if err := h.publisher.PublishSite(siteID); err != nil {
-				log.Printf("Publish error: %s", err)
+				fx.Flogln(os.Stderr, "Publish error: {}", err)
 			}
 		}
 		writeJSON(w, http.StatusCreated, map[string]any{"page": created})
@@ -162,7 +163,7 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 		}
 		if h.publisher != nil && body.Status == "published" {
 			if err := h.publisher.PublishSite(siteID); err != nil {
-				log.Printf("Publish error: %s", err)
+				fx.Flogln(os.Stderr, "Publish error: {}", err)
 			}
 		}
 		writeOK(w)
@@ -190,7 +191,7 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 		}
 		if h.publisher != nil && patchBody.Status == "published" {
 			if err := h.publisher.PublishSite(siteID); err != nil {
-				log.Printf("Publish error: %s", err)
+				fx.Flogln(os.Stderr, "Publish error: {}", err)
 			}
 		}
 		writeOK(w)
@@ -212,10 +213,10 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 		}
 		if h.publisher != nil {
 			if err := h.publisher.PublishSite(siteID); err != nil {
-				log.Printf("Publish error after delete: %s", err)
+				fx.Flogln(os.Stderr, "Publish error after delete: {}", err)
 			}
 			if err := h.publisher.RemovePage(page); err != nil {
-				log.Printf("RemovePage error: %s", err)
+				fx.Flogln(os.Stderr, "RemovePage error: {}", err)
 			}
 		}
 		writeOK(w)

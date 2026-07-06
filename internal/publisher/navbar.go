@@ -1,8 +1,10 @@
 package publisher
 
 import (
-	"log"
+	"os"
 	"strings"
+
+	"github.com/grimdork/climate/fx"
 )
 
 func matchNavbarType(filter, pageType string) bool {
@@ -20,7 +22,7 @@ func matchNavbarType(filter, pageType string) bool {
 func (p *Publisher) loadNavbars(siteID int64, pageType string) []NavbarWithItems {
 	navbars, err := p.db.ListNavbars(siteID)
 	if err != nil {
-		log.Printf("Error loading navbars for site %d: %s", siteID, err)
+		fx.Flogln(os.Stderr, "Error loading navbars for site {}: {}", siteID, err)
 		return nil
 	}
 	var navData []NavbarWithItems
@@ -30,7 +32,7 @@ func (p *Publisher) loadNavbars(siteID int64, pageType string) []NavbarWithItems
 		}
 		items, err := p.db.ListNavbarItems(n.ID)
 		if err != nil {
-			log.Printf("Error loading navbar items for navbar %d: %s", n.ID, err)
+			fx.Flogln(os.Stderr, "Error loading navbar items for navbar {}: {}", n.ID, err)
 			continue
 		}
 		navData = append(navData, NavbarWithItems{Navbar: n, Items: items})

@@ -2,10 +2,11 @@ package publisher
 
 import (
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/grimdork/climate/fx"
 )
 
 func (p *Publisher) publishCSS(siteID int64) error {
@@ -42,7 +43,7 @@ func (p *Publisher) publishCSS(siteID int64) error {
 func (p *Publisher) publishTheme(siteID int64) error {
 	settings, err := p.db.GetAllSettings(siteID)
 	if err != nil {
-		log.Printf("Error loading settings for site %d theme: %s", siteID, err)
+		fx.Flogln(os.Stderr, "Error loading settings for site {} theme: {}", siteID, err)
 	}
 
 	var vars strings.Builder

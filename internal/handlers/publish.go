@@ -1,9 +1,10 @@
 package handlers
 
 import (
-	"log"
 	"net/http"
+	"os"
 
+	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/models"
 )
 
@@ -23,7 +24,7 @@ func (h *Handler) handlePublish(w http.ResponseWriter, r *http.Request, user *mo
 
 	siteID := h.getSiteID(r)
 	if err := h.publisher.PublishSite(siteID); err != nil {
-		log.Printf("Publish error: %s", err)
+		fx.Flogln(os.Stderr, "Publish error: {}", err)
 		serverError(w, err)
 		return
 	}

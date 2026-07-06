@@ -4,9 +4,10 @@ import (
 	"encoding/json"
 	"html/template"
 	"io"
-	"log"
+	"os"
 	"sync"
 
+	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/database"
 	"github.com/grimdork/nous/internal/models"
 )
@@ -56,7 +57,7 @@ func (p *Publisher) loadTheme(name string) *models.ThemeBundle {
 func (p *Publisher) getTheme(siteID int64) *models.ThemeBundle {
 	site, err := p.db.GetSite(siteID)
 	if err != nil {
-		log.Printf("Error loading site %d for theme: %s", siteID, err)
+		fx.Flogln(os.Stderr, "Error loading site {} for theme: {}", siteID, err)
 		return p.coreTheme
 	}
 	if site == nil || site.Theme == "" || site.Theme == "core" {

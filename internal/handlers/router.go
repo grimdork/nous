@@ -3,12 +3,13 @@ package handlers
 import (
 	"context"
 	"encoding/json"
-	"log"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/config"
 	"github.com/grimdork/nous/internal/database"
 	"github.com/grimdork/nous/internal/models"
@@ -218,6 +219,6 @@ func writeJSON(w http.ResponseWriter, status int, data any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("writeJSON error: %s", err)
+		fx.Flogln(os.Stderr, "writeJSON error: {}", err)
 	}
 }

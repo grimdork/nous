@@ -1,9 +1,11 @@
 package handlers
 
 import (
-	"log"
 	"net/http"
+	"os"
 	"time"
+
+	"github.com/grimdork/climate/fx"
 )
 
 type responseWriter struct {
@@ -36,7 +38,7 @@ func LoggingMiddleware(next http.Handler) http.Handler {
 		next.ServeHTTP(rw, r)
 
 		duration := time.Since(start)
-		log.Printf("%s %s %d %s", r.Method, r.URL.Path, rw.status, duration)
+		fx.Flogln(os.Stderr, "{} {} {} {}", r.Method, r.URL.Path, rw.status, duration)
 	})
 }
 
@@ -44,7 +46,7 @@ func RecoveryMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if err := recover(); err != nil {
-				log.Printf("panic recovered: %v", err)
+				fx.Flogln(os.Stderr, "panic recovered: {}", err)
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			}
 		}()

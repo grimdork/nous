@@ -1,12 +1,11 @@
 package main
 
 import (
-	"fmt"
-	"log"
 	"os"
 	"strings"
 
 	"github.com/grimdork/climate/arg"
+	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/cmd"
 	"github.com/grimdork/nous/internal/config"
 	"github.com/grimdork/nous/internal/database"
@@ -49,7 +48,7 @@ func main() {
 
 	if err := opt.Parse(os.Args[1:]); err != nil {
 		if err != arg.ErrNoArgs {
-			fmt.Fprintf(os.Stderr, "Error: %s\n", err)
+			fx.Fprintln(os.Stderr, "{danger}Error:{/} {}", err)
 			os.Exit(2)
 		}
 	}
@@ -60,14 +59,14 @@ func main() {
 	}
 
 	if opt.GetBool("version") {
-		fmt.Println(versionString())
+		fx.Println("{}", versionString())
 		return
 	}
 
 	if userSpec := opt.GetString("create-user"); userSpec != "" {
 		parts := strings.SplitN(userSpec, ":", 3)
 		if len(parts) < 2 {
-			fmt.Fprintf(os.Stderr, "Error: --create-user requires email:password[:role]\n")
+			fx.Fprintln(os.Stderr, "{danger}Error:{/} --create-user requires email:password[:role]")
 			os.Exit(2)
 		}
 		email := parts[0]
@@ -77,7 +76,7 @@ func main() {
 			role = parts[2]
 		}
 		if err := cmd.CreateUser(email, password, role, opt.GetString("db")); err != nil {
-			fmt.Fprintf(os.Stderr, "Error: %s\n", err)
+			fx.Fprintln(os.Stderr, "{danger}Error:{/} {}", err)
 			os.Exit(1)
 		}
 		return
@@ -88,7 +87,7 @@ func main() {
 		dsn = os.Getenv("NOUS_DSN")
 	}
 	if dsn == "" {
-		fmt.Fprintf(os.Stderr, "Error: --db flag or NOUS_DSN env var is required\n")
+		fx.Fprintln(os.Stderr, "{danger}Error:{/} --db flag or NOUS_DSN env var is required")
 		os.Exit(2)
 	}
 
@@ -97,7 +96,7 @@ func main() {
 		dataDir = os.Getenv("NOUS_DATA")
 	}
 	if dataDir == "" {
-		fmt.Fprintf(os.Stderr, "Error: --data flag or NOUS_DATA env var is required\n")
+		fx.Fprintln(os.Stderr, "{danger}Error:{/} --data flag or NOUS_DATA env var is required")
 		os.Exit(2)
 	}
 
@@ -113,38 +112,38 @@ func main() {
 		secureCookies, singleSite, opt.GetBool("verbose"), opt.GetBool("dev"))
 
 	if err := os.MkdirAll(cfg.DataDir, 0755); err != nil {
-		fmt.Fprintf(os.Stderr, "Error: creating data directory: %s\n", err)
+		fx.Fprintln(os.Stderr, "{danger}Error:{/} creating data directory: {}", err)
 		os.Exit(1)
 	}
 
 	db, err := database.Open(cfg.DSN)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %s\n", err)
+		fx.Fprintln(os.Stderr, "{danger}Error:{/} {}", err)
 		os.Exit(1)
 	}
 	defer db.Close()
 
-	log.Println("Running migrations...")
+	fx.Fprintln(os.Stderr, "{info}Running migrations...{/}")
 	if err := db.RunMigrations(); err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %s\n", err)
+		fx.Fprintln(os.Stderr, "{danger}Error:{/} {}", err)
 		os.Exit(1)
 	}
-	log.Println("Migrations complete")
+	fx.Fprintln(os.Stderr, "{info}Migrations complete{/}")
 
-	log.Printf("Nous %s starting on %s:%d", versionString(), cfg.Host, cfg.Port)
+	fx.Fprintln(os.Stderr, "{success}Nous{/} {} starting on {}:{}", versionString(), cfg.Host, cfg.Port)
 	sites, err := db.ListSites()
 	if err == nil {
 		for _, s := range sites {
 			if s.Domain != "" {
-				log.Printf("  Site %q → http://%s", s.Name, s.Domain)
+				fx.Fprintln(os.Stderr, "  {info}Site{/} \"{}\" → http://{}", s.Name, s.Domain)
 			} else {
-				log.Printf("  Site %q → http://%s:%d", s.Name, cfg.Host, cfg.Port)
+				fx.Fprintln(os.Stderr, "  {info}Site{/} \"{}\" → http://{}:{}", s.Name, cfg.Host, cfg.Port)
 			}
 		}
 	}
 
 	if err := cmd.Serve(cfg, db); err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %s\n", err)
+		fx.Fprintln(os.Stderr, "{danger}Error:{/} {}", err)
 		os.Exit(1)
 	}
 }

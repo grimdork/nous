@@ -2,10 +2,10 @@ package publisher
 
 import (
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 
+	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/models"
 )
 
@@ -23,7 +23,7 @@ func (p *Publisher) publishCategoryPages(siteID int64) error {
 
 	settings, err := p.db.GetAllSettings(siteID)
 	if err != nil {
-		log.Printf("Error loading settings for site %d category pages: %s", siteID, err)
+		fx.Flogln(os.Stderr, "Error loading settings for site {} category pages: {}", siteID, err)
 	}
 	catCols := "2"
 	for k, v := range settings {
@@ -34,12 +34,12 @@ func (p *Publisher) publishCategoryPages(siteID int64) error {
 
 	site, err := p.db.GetSite(siteID)
 	if err != nil {
-		log.Printf("Error loading site %d for category pages: %s", siteID, err)
+		fx.Flogln(os.Stderr, "Error loading site {} for category pages: {}", siteID, err)
 	}
 	navData := p.loadNavbars(siteID, "category")
 	sidebarData, err := p.db.ListSidebars(siteID)
 	if err != nil {
-		log.Printf("Error loading sidebars for site %d category pages: %s", siteID, err)
+		fx.Flogln(os.Stderr, "Error loading sidebars for site {} category pages: {}", siteID, err)
 	}
 
 	catNav := p.loadCategoryNav(siteID)
@@ -50,7 +50,7 @@ func (p *Publisher) publishCategoryPages(siteID int64) error {
 	}
 	contentBySlug, err := p.db.ListContentByCategories(siteID, slugs)
 	if err != nil {
-		log.Printf("Error loading content by categories for site %d: %s", siteID, err)
+		fx.Flogln(os.Stderr, "Error loading content by categories for site {}: {}", siteID, err)
 	}
 
 	for _, c := range cats {
@@ -103,7 +103,7 @@ func (p *Publisher) loadCategoryNav(siteID int64) map[string]any {
 	out := make(map[string]any)
 	settings, err := p.db.GetAllSettings(siteID)
 	if err != nil {
-		log.Printf("Error loading settings for site %d category nav: %s", siteID, err)
+		fx.Flogln(os.Stderr, "Error loading settings for site {} category nav: {}", siteID, err)
 	}
 
 	showNav := true
@@ -125,7 +125,7 @@ func (p *Publisher) loadCategoryNav(siteID int64) map[string]any {
 	if showNav {
 		cats, err := p.db.ListCategories(siteID)
 		if err != nil {
-			log.Printf("Error loading categories for site %d category nav: %s", siteID, err)
+			fx.Flogln(os.Stderr, "Error loading categories for site {} category nav: {}", siteID, err)
 		} else {
 			out["CategoryNavItems"] = cats
 		}

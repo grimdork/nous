@@ -6,11 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/grimdork/climate/fx"
 )
 
 func (h *Handler) exportTheme(w http.ResponseWriter, r *http.Request) {
@@ -52,7 +53,7 @@ func (h *Handler) exportTheme(w http.ResponseWriter, r *http.Request) {
 		return err
 	})
 	if err != nil {
-		log.Printf("Error creating theme archive: %s", err)
+		fx.Flogln(os.Stderr, "Error creating theme archive: {}", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to create archive"})
 		return
 	}

@@ -3,12 +3,12 @@ package handlers
 import (
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
 
+	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/media"
 	"github.com/grimdork/nous/internal/models"
 )
@@ -265,7 +265,7 @@ func (h *Handler) uploadMedia(w http.ResponseWriter, r *http.Request, siteID int
 		if media.IsImage(med.MimeType) {
 			info, thumbPath, err := media.ProcessImage(dst)
 			if err != nil {
-				log.Printf("Image processing: %s", err)
+				fx.Flogln(os.Stderr, "Image processing: {}", err)
 			} else {
 				med.Width = info.Width
 				med.Height = info.Height
@@ -311,7 +311,7 @@ func (h *Handler) regenerateThumbnails(w http.ResponseWriter, r *http.Request, s
 				"name":  m.OriginalName,
 				"error": err.Error(),
 			})
-			log.Printf("Thumbnail regeneration failed for %s: %s", m.OriginalName, err)
+			fx.Flogln(os.Stderr, "Thumbnail regeneration failed for {}: {}", m.OriginalName, err)
 			continue
 		}
 		m.Width = info.Width
@@ -323,7 +323,7 @@ func (h *Handler) regenerateThumbnails(w http.ResponseWriter, r *http.Request, s
 				"name":  m.OriginalName,
 				"error": err.Error(),
 			})
-			log.Printf("Thumbnail update failed for %s: %s", m.OriginalName, err)
+			fx.Flogln(os.Stderr, "Thumbnail update failed for {}: {}", m.OriginalName, err)
 			continue
 		}
 		results = append(results, map[string]any{

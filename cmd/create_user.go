@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/database"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -34,6 +35,6 @@ func CreateUser(email, password, role, dsn string) error {
 		return fmt.Errorf("ensuring default site: %w", err)
 	}
 
-	fmt.Fprintf(os.Stderr, "User created: %s (id=%d, role=%s)\n", user.Email, user.ID, user.Role)
+	fx.Fprintln(os.Stderr, "User created: {} (id={}, role={})", user.Email, user.ID, user.Role)
 	return nil
 }
