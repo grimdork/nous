@@ -33,11 +33,6 @@ async function renderMediaFiles(container) {
   }
   html += '</div>';
 
-  html += '<div style="display:flex;gap:0;margin-bottom:1rem;border-bottom:2px solid var(--color-border)">' +
-    '<button class="pure-button" style="border:none;border-radius:0;background:none;padding:0.5rem 1rem;cursor:pointer;color:var(--color-primary);border-bottom:2px solid var(--color-primary);font-weight:600;font-size:0.875rem" onclick="switchMediaTab(\'files\')">Files</button>' +
-    '<button class="pure-button" style="border:none;border-radius:0;background:none;padding:0.5rem 1rem;cursor:pointer;color:var(--color-muted);border-bottom:2px solid transparent;font-size:0.875rem" onclick="switchMediaTab(\'collections\')">Collections</button>' +
-    '</div>';
-
   html += '<div class="card">';
   html += '<div id="drop-zone" style="border:2px dashed #ddd;border-radius:8px;padding:2rem;text-align:center;margin-bottom:1rem;cursor:pointer;transition:border-color 0.2s" ondragover="event.preventDefault();this.style.borderColor=\'var(--color-primary)\'" ondragleave="this.style.borderColor=\'#ddd\'" ondrop="event.preventDefault();handleDrop(event)">' +
     '<p style="font-size:0.875rem;color:var(--color-muted);margin:0">Drop files here or <a href="#" onclick="document.getElementById(\'media-upload-input\').click();return false">browse</a></p>' +
