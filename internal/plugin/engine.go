@@ -384,6 +384,32 @@ func (e *Engine) Invoke(pluginID string, args map[string]interface{}) (interface
 	return result.Value(), nil
 }
 
+func (e *Engine) HasCapabilityByFilter(stage string) bool {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	for _, p := range e.plugins {
+		for _, f := range p.Meta.Capabilities.Filters {
+			if f.Stage == stage {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (e *Engine) HasTriggerByEvent(event string) bool {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	for _, p := range e.plugins {
+		for _, t := range p.Meta.Capabilities.Triggers {
+			if t.Event == event {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (e *Engine) HasCapability(pluginID string, capName string) bool {
 	p := e.Get(pluginID)
 	if p == nil {

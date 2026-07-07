@@ -119,6 +119,15 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 
 		h.ensureUserSetup(siteID, user)
 
+		if body.Page.Status == "published" {
+			content, err := h.runPrePublishFilters(body.Page.Content, user)
+			if err != nil {
+				fx.Flogln(os.Stderr, "Publish filter error: {}", err)
+			} else {
+				body.Page.Content = content
+			}
+		}
+
 		created, err := h.db.CreatePage(&body.Page)
 		if err != nil {
 			serverError(w, err)
@@ -142,9 +151,29 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 				return
 			}
 		}
-		if h.publisher != nil && created.Status == "published" {
-			if err := h.publisher.PublishSite(siteID); err != nil {
-				fx.Flogln(os.Stderr, "Publish error: {}", err)
+		if created.Status == "published" {
+			if h.plugins != nil {
+				allow, msg, err := h.runPrePublishTriggers(map[string]interface{}{
+					"id": created.ID, "title": created.Title, "slug": created.Slug,
+					"type": created.Type, "content": created.Content,
+				}, user)
+				if err != nil {
+					fx.Flogln(os.Stderr, "Publish trigger error: {}", err)
+				}
+				if !allow {
+					fx.Flogln(os.Stderr, "Publish blocked by plugin: {}", msg)
+				}
+			}
+			if h.publisher != nil {
+				if err := h.publisher.PublishSite(siteID); err != nil {
+					fx.Flogln(os.Stderr, "Publish error: {}", err)
+				}
+			}
+			if h.plugins != nil {
+				h.runPostPublishTriggers(map[string]interface{}{
+					"id": created.ID, "title": created.Title, "slug": created.Slug,
+					"type": created.Type, "content": created.Content,
+				}, user)
 			}
 		}
 		writeJSON(w, http.StatusCreated, map[string]any{"page": created})
@@ -204,6 +233,15 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 
 		h.ensureUserSetup(siteID, user)
 
+		if body.Status == "published" {
+			content, err := h.runPrePublishFilters(body.Page.Content, user)
+			if err != nil {
+				fx.Flogln(os.Stderr, "Publish filter error: {}", err)
+			} else {
+				body.Page.Content = content
+			}
+		}
+
 		if err := h.db.UpdatePage(&body.Page); err != nil {
 			serverError(w, err)
 			return
@@ -226,9 +264,29 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 				return
 			}
 		}
-		if h.publisher != nil && body.Status == "published" {
-			if err := h.publisher.PublishSite(siteID); err != nil {
-				fx.Flogln(os.Stderr, "Publish error: {}", err)
+		if body.Status == "published" {
+			if h.plugins != nil {
+				allow, msg, err := h.runPrePublishTriggers(map[string]interface{}{
+					"id": id, "title": body.Page.Title, "slug": body.Page.Slug,
+					"type": body.Page.Type, "content": body.Page.Content,
+				}, user)
+				if err != nil {
+					fx.Flogln(os.Stderr, "Publish trigger error: {}", err)
+				}
+				if !allow {
+					fx.Flogln(os.Stderr, "Publish blocked by plugin: {}", msg)
+				}
+			}
+			if h.publisher != nil {
+				if err := h.publisher.PublishSite(siteID); err != nil {
+					fx.Flogln(os.Stderr, "Publish error: {}", err)
+				}
+			}
+			if h.plugins != nil {
+				h.runPostPublishTriggers(map[string]interface{}{
+					"id": id, "title": body.Page.Title, "slug": body.Page.Slug,
+					"type": body.Page.Type, "content": body.Page.Content,
+				}, user)
 			}
 		}
 		writeOK(w)
@@ -262,13 +320,44 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 			return
 		}
 		page.Status = patchBody.Status
+
+		if patchBody.Status == "published" {
+			content, err := h.runPrePublishFilters(page.Content, user)
+			if err != nil {
+				fx.Flogln(os.Stderr, "Publish filter error: {}", err)
+			} else {
+				page.Content = content
+			}
+		}
+
 		if err := h.db.UpdatePage(page); err != nil {
 			serverError(w, err)
 			return
 		}
-		if h.publisher != nil && patchBody.Status == "published" {
-			if err := h.publisher.PublishSite(siteID); err != nil {
-				fx.Flogln(os.Stderr, "Publish error: {}", err)
+
+		if patchBody.Status == "published" {
+			if h.plugins != nil {
+				allow, msg, err := h.runPrePublishTriggers(map[string]interface{}{
+					"id": id, "title": page.Title, "slug": page.Slug,
+					"type": page.Type, "content": page.Content,
+				}, user)
+				if err != nil {
+					fx.Flogln(os.Stderr, "Publish trigger error: {}", err)
+				}
+				if !allow {
+					fx.Flogln(os.Stderr, "Publish blocked by plugin: {}", msg)
+				}
+			}
+			if h.publisher != nil {
+				if err := h.publisher.PublishSite(siteID); err != nil {
+					fx.Flogln(os.Stderr, "Publish error: {}", err)
+				}
+			}
+			if h.plugins != nil {
+				h.runPostPublishTriggers(map[string]interface{}{
+					"id": id, "title": page.Title, "slug": page.Slug,
+					"type": page.Type, "content": page.Content,
+				}, user)
 			}
 		}
 		writeOK(w)
