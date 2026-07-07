@@ -278,7 +278,10 @@ function showPageForm(id, page) {
         ],
       },
     });
+    loadPluginEditorButtons();
   }
+
+  loadPluginPageTypes();
 
   apiFetch(AdminPath + 'api/categories').then(function(catsData) {
     var cats = catsData.categories || [];
@@ -339,6 +342,9 @@ function selectPageType(type) {
   } else if (type === 'gallery') {
     if (gallerySection) gallerySection.style.display = 'block';
     if (editorSection) editorSection.style.display = 'none';
+  } else if (type.indexOf('plugin:') === 0) {
+    if (editorSection) editorSection.style.display = '';
+    if (label) label.textContent = 'Content';
   } else {
     if (editorSection) editorSection.style.display = '';
     if (label) label.textContent = 'Content';
@@ -531,6 +537,7 @@ function showPostForm(id, page) {
         ],
       },
     });
+    loadPluginEditorButtons();
   }
 
   apiFetch(AdminPath + 'api/categories').then(function(catsData) {
@@ -668,4 +675,95 @@ function removeAttachment(idx) {
   atts.splice(idx, 1);
   setAttachmentsData(atts);
   renderAttachmentsList();
+}
+
+async function loadPluginEditorButtons() {
+  var editor = window.currentQuillEditor;
+  if (!editor) return;
+  var data = await apiFetch(AdminPath + 'api/plugins');
+  var plugins = data.plugins || [];
+  var container = document.querySelector('#editor-container .ql-toolbar');
+  if (!container) return;
+  var added = false;
+  plugins.forEach(function(p) {
+    if (!p.capabilities || !p.capabilities.editor_buttons) return;
+    if (p.capabilities.editor_buttons.length === 0) return;
+    var span = document.createElement('span');
+    span.className = 'ql-formats';
+    span.style.cssText = 'border-left:1px solid #ccc;padding-left:4px;margin-left:4px';
+    p.capabilities.editor_buttons.forEach(function(btn) {
+      var b = document.createElement('button');
+      b.textContent = btn.label || btn.id;
+      b.title = (p.name || p.id) + ': ' + (btn.label || btn.id);
+      b.style.cssText = 'font-size:11px;padding:2px 6px;cursor:pointer;background:none;border:1px solid transparent;border-radius:3px;white-space:nowrap';
+      b.onmouseover = function() { this.style.borderColor = '#ccc'; };
+      b.onmouseout = function() { this.style.borderColor = 'transparent'; };
+      b.onclick = function(e) {
+        e.preventDefault();
+        invokePluginEditorButton(p.id, btn.id);
+      };
+      span.appendChild(b);
+    });
+    container.appendChild(span);
+    added = true;
+  });
+}
+
+async function loadPluginPageTypes() {
+  var container = document.querySelector('#modal-body > div > div:first-child');
+  if (!container) return;
+  var data = await apiFetch(AdminPath + 'api/plugins');
+  var plugins = data.plugins || [];
+  var added = false;
+  plugins.forEach(function(p) {
+    if (!p.capabilities || !p.capabilities.page_types) return;
+    if (p.capabilities.page_types.length === 0) return;
+    p.capabilities.page_types.forEach(function(pt) {
+      var card = document.createElement('div');
+      card.className = 'type-card';
+      card.dataset.type = 'plugin:' + p.id + ':' + pt.id;
+      card.onclick = function() { selectPageType(this.dataset.type); };
+      card.innerHTML = '<div style="font-size:1.5rem;margin-bottom:0.25rem">🧩</div>' +
+        '<div style="font-size:0.8125rem;font-weight:600">' + esc(pt.label) + '</div>';
+      container.appendChild(card);
+      added = true;
+    });
+  });
+}
+
+async function invokePluginEditorButton(pluginId, buttonId) {
+  var editor = window.currentQuillEditor;
+  if (!editor) return;
+  var sel = editor.getSelection();
+  var selectionText = '';
+  if (sel && sel.length > 0) {
+    selectionText = editor.getText(sel.index, sel.length);
+  }
+  var res = await apiFetch(AdminPath + 'api/plugins/' + encodeURIComponent(pluginId), {
+    method: 'POST',
+    body: JSON.stringify({
+      args: {
+        capability: 'editor_buttons',
+        button_id: buttonId,
+        selection: selectionText,
+      }
+    })
+  });
+  if (!res || res.error) {
+    showToast('Plugin error: ' + (res && res.error ? res.error : 'no response'));
+    return;
+  }
+  var html = '';
+  if (res.result && res.result.html) {
+    html = res.result.html;
+  } else if (typeof res.result === 'string') {
+    html = res.result;
+  }
+  if (!html) return;
+  var range = editor.getSelection(true);
+  if (range) {
+    editor.clipboard.dangerouslyPasteHTML(range.index, html, 'api');
+  } else {
+    editor.clipboard.dangerouslyPasteHTML(0, html, 'api');
+  }
 }
