@@ -1,3 +1,26 @@
+// Register a custom Quill embed blot that preserves arbitrary HTML verbatim.
+// Plugin-generated HTML (tip boxes, widgets, etc.) is stored as an atomic
+// embed so Quill's clipboard matchers never touch the markup.
+(function() {
+  if (typeof Quill === 'undefined') return;
+  try { Quill.import('plugin-output'); return; } catch(e) {}
+  var Embed = Quill.import('blots/embed');
+  function PluginOutput(domNode) { Embed.call(this, domNode); }
+  PluginOutput.prototype = Object.create(Embed.prototype);
+  PluginOutput.blotName = 'plugin-output';
+  PluginOutput.tagName = 'DIV';
+  PluginOutput.className = 'ql-plugin-output';
+  PluginOutput.create = function(value) {
+    var node = document.createElement('div');
+    node.className = 'ql-plugin-output';
+    node.setAttribute('contenteditable', 'false');
+    node.innerHTML = value;
+    return node;
+  };
+  PluginOutput.value = function(node) { return node.innerHTML; };
+  Quill.register(PluginOutput);
+})();
+
 async function renderDashboard(container) {
   var [pagesData, mediaData, catsData, tagsData, navsData, usersData] = await Promise.all([
     apiFetch(AdminPath + 'api/pages'),
@@ -773,11 +796,17 @@ async function invokePluginEditorButton(pluginId, buttonId) {
     html = res.result;
   }
   if (!html) return;
-  var root = editor.root;
-  var idx = sel ? sel.index : 0;
+  var idx = sel ? sel.index : editor.getLength();
   var len = sel ? sel.length : 0;
-  var before = root.innerHTML.substring(0, idx);
-  var after = root.innerHTML.substring(idx + len);
-  root.innerHTML = before + html + after;
-  editor.setSelection(idx + html.length, 0);
+  // Delete selected text first
+  if (len > 0) editor.deleteText(idx, len, 'api');
+  // Insert the plugin's HTML as an atomic embed blot (preserves all markup)
+  try {
+    editor.insertEmbed(idx, 'plugin-output', html, 'api');
+    editor.setSelection(idx + 1, 0);
+  } catch(e) {
+    console.error('plugin insert embed error, falling back to paste:', e);
+    editor.clipboard.dangerouslyPasteHTML(idx, html, 'api');
+    editor.setSelection(idx + 1, 0);
+  }
 }
