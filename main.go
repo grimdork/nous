@@ -48,7 +48,7 @@ func main() {
 
 	if err := opt.Parse(os.Args[1:]); err != nil {
 		if err != arg.ErrNoArgs {
-			fx.Fprintln(os.Stderr, "{danger}Error:{/} {}", err)
+			fx.Fprintln(os.Stderr, "{danger}Error:{reset} {}", err)
 			os.Exit(2)
 		}
 	}
@@ -66,7 +66,7 @@ func main() {
 	if userSpec := opt.GetString("create-user"); userSpec != "" {
 		parts := strings.SplitN(userSpec, ":", 3)
 		if len(parts) < 2 {
-			fx.Fprintln(os.Stderr, "{danger}Error:{/} --create-user requires email:password[:role]")
+			fx.Fprintln(os.Stderr, "{danger}Error:{reset} --create-user requires email:password[:role]")
 			os.Exit(2)
 		}
 		email := parts[0]
@@ -76,7 +76,7 @@ func main() {
 			role = parts[2]
 		}
 		if err := cmd.CreateUser(email, password, role, opt.GetString("db")); err != nil {
-			fx.Fprintln(os.Stderr, "{danger}Error:{/} {}", err)
+			fx.Fprintln(os.Stderr, "{danger}Error:{reset} {}", err)
 			os.Exit(1)
 		}
 		return
@@ -87,7 +87,7 @@ func main() {
 		dsn = os.Getenv("NOUS_DSN")
 	}
 	if dsn == "" {
-		fx.Fprintln(os.Stderr, "{danger}Error:{/} --db flag or NOUS_DSN env var is required")
+		fx.Fprintln(os.Stderr, "{danger}Error:{reset} --db flag or NOUS_DSN env var is required")
 		os.Exit(2)
 	}
 
@@ -96,7 +96,7 @@ func main() {
 		dataDir = os.Getenv("NOUS_DATA")
 	}
 	if dataDir == "" {
-		fx.Fprintln(os.Stderr, "{danger}Error:{/} --data flag or NOUS_DATA env var is required")
+		fx.Fprintln(os.Stderr, "{danger}Error:{reset} --data flag or NOUS_DATA env var is required")
 		os.Exit(2)
 	}
 
@@ -112,38 +112,38 @@ func main() {
 		secureCookies, singleSite, opt.GetBool("verbose"), opt.GetBool("dev"))
 
 	if err := os.MkdirAll(cfg.DataDir, 0755); err != nil {
-		fx.Fprintln(os.Stderr, "{danger}Error:{/} creating data directory: {}", err)
+		fx.Fprintln(os.Stderr, "{danger}Error:{reset} creating data directory: {}", err)
 		os.Exit(1)
 	}
 
 	db, err := database.Open(cfg.DSN)
 	if err != nil {
-		fx.Fprintln(os.Stderr, "{danger}Error:{/} {}", err)
+		fx.Fprintln(os.Stderr, "{danger}Error:{reset} {}", err)
 		os.Exit(1)
 	}
 	defer db.Close()
 
-	fx.Fprintln(os.Stderr, "{info}Running migrations...{/}")
+	fx.Fprintln(os.Stderr, "{info}Running migrations...{reset}")
 	if err := db.RunMigrations(); err != nil {
-		fx.Fprintln(os.Stderr, "{danger}Error:{/} {}", err)
+		fx.Fprintln(os.Stderr, "{danger}Error:{reset} {}", err)
 		os.Exit(1)
 	}
-	fx.Fprintln(os.Stderr, "{info}Migrations complete{/}")
+	fx.Fprintln(os.Stderr, "{info}Migrations complete{reset}")
 
-	fx.Fprintln(os.Stderr, "{success}Nous{/} {} starting on {}:{}", versionString(), cfg.Host, cfg.Port)
+	fx.Fprintln(os.Stderr, "{success}Nous{reset} {} starting on {}:{}", versionString(), cfg.Host, cfg.Port)
 	sites, err := db.ListSites()
 	if err == nil {
 		for _, s := range sites {
 			if s.Domain != "" {
-				fx.Fprintln(os.Stderr, "  {info}Site{/} \"{}\" → http://{}", s.Name, s.Domain)
+				fx.Fprintln(os.Stderr, "  {info}Site{reset} \"{}\" → http://{}", s.Name, s.Domain)
 			} else {
-				fx.Fprintln(os.Stderr, "  {info}Site{/} \"{}\" → http://{}:{}", s.Name, cfg.Host, cfg.Port)
+				fx.Fprintln(os.Stderr, "  {info}Site{reset} \"{}\" → http://{}:{}", s.Name, cfg.Host, cfg.Port)
 			}
 		}
 	}
 
 	if err := cmd.Serve(cfg, db); err != nil {
-		fx.Fprintln(os.Stderr, "{danger}Error:{/} {}", err)
+		fx.Fprintln(os.Stderr, "{danger}Error:{reset} {}", err)
 		os.Exit(1)
 	}
 }

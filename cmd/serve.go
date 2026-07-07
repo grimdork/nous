@@ -54,7 +54,7 @@ func Serve(cfg *config.Config, db *database.DB) error {
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 
 	go func() {
-		fx.Fprintln(os.Stderr, "{info}nous serving on{/} {}", cfg.ListenAddr())
+		fx.Fprintln(os.Stderr, "{info}nous serving on{reset} {}", cfg.ListenAddr())
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			fx.Flogln(os.Stderr, "server error: {}", err)
 			os.Exit(1)
@@ -62,7 +62,7 @@ func Serve(cfg *config.Config, db *database.DB) error {
 	}()
 
 	<-quit
-	fx.Fprintln(os.Stderr, "{warning}shutting down...{/}")
+	fx.Fprintln(os.Stderr, "{warning}shutting down...{reset}")
 	server.Close()
 	return nil
 }
