@@ -515,6 +515,24 @@ func TestLoadAllIgnoresNonTengo(t *testing.T) {
 // List
 // ---------------------------------------------------------------------------
 
+func TestLoadExamplePlugin(t *testing.T) {
+	src, err := os.ReadFile("../../plugins/tip-box.tengo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	if err := e.RegisterPlugin("tip-box", src); err != nil {
+		t.Fatalf("example plugin compile error: %s", err)
+	}
+	p := e.Get("tip-box")
+	if p == nil {
+		t.Fatal("plugin not registered")
+	}
+	if p.Meta.Name != "Tip Box" {
+		t.Fatalf("expected 'Tip Box', got %s", p.Meta.Name)
+	}
+}
+
 func TestList(t *testing.T) {
 	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
 	if len(e.List()) != 0 {
