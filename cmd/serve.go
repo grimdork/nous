@@ -11,6 +11,7 @@ import (
 	"github.com/grimdork/nous/internal/config"
 	"github.com/grimdork/nous/internal/database"
 	"github.com/grimdork/nous/internal/handlers"
+	"github.com/grimdork/nous/internal/plugin"
 	"github.com/grimdork/nous/internal/publisher"
 	"github.com/grimdork/nous/internal/session"
 	"github.com/grimdork/nous/internal/template"
@@ -24,6 +25,15 @@ func Serve(cfg *config.Config, db *database.DB) error {
 	tmpl := template.New(templates.Core, cfg.DataDir)
 	pub := publisher.New(db, tmpl, cfg.DataDir)
 	h := handlers.New(cfg, db, sessions, tmpl, pub)
+
+	pe, err := plugin.NewEngine(cfg, db)
+	if err != nil {
+		return err
+	}
+	if err := pe.LoadAll(); err != nil {
+		fx.Flogln(os.Stderr, "plugin load error: {}", err)
+	}
+	h.SetPluginEngine(pe)
 
 	blocker := handlers.NewIPBlocker(db)
 

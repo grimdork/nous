@@ -71,6 +71,8 @@ func (h *Handler) serveAdminAPI(w http.ResponseWriter, r *http.Request) {
 		h.handleUsers(w, r, idStr, user)
 	case "profiles":
 		h.handleProfiles(w, r, idStr, user)
+	case "plugins":
+		h.handlePlugins(w, r, idStr, parts, user)
 	case "page-attachments":
 		h.handlePageAttachments(w, r, idStr, user)
 	default:

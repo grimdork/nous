@@ -13,6 +13,7 @@ import (
 	"github.com/grimdork/nous/internal/config"
 	"github.com/grimdork/nous/internal/database"
 	"github.com/grimdork/nous/internal/models"
+	"github.com/grimdork/nous/internal/plugin"
 	"github.com/grimdork/nous/internal/publisher"
 	"github.com/grimdork/nous/internal/session"
 	"github.com/grimdork/nous/internal/template"
@@ -29,6 +30,7 @@ type Handler struct {
 	auth      *authHandler
 	tmpl      *template.Engine
 	publisher *publisher.Publisher
+	plugins   *plugin.Engine
 }
 
 func New(cfg *config.Config, db *database.DB, sessions *session.Store, tmpl *template.Engine, pub *publisher.Publisher) *Handler {
@@ -41,6 +43,10 @@ func New(cfg *config.Config, db *database.DB, sessions *session.Store, tmpl *tem
 	}
 	h.auth = &authHandler{Handler: h}
 	return h
+}
+
+func (h *Handler) SetPluginEngine(pe *plugin.Engine) {
+	h.plugins = pe
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {

@@ -23,6 +23,8 @@ document.addEventListener('DOMContentLoaded', async function() {
   if (me.is_editor) {
     var ptab = document.querySelector('[data-view="profiles"]');
     if (ptab) ptab.style.display = '';
+    var plt = document.querySelector('[data-view="plugins"]');
+    if (plt) plt.style.display = '';
   }
 
   await loadSites();
@@ -120,6 +122,7 @@ async function navigateTo(view) {
     case 'sites': renderSites(container); break;
     case 'profiles': renderProfiles(container); break;
     case 'users': renderUsers(container); break;
+    case 'plugins': renderPlugins(container); break;
     default: container.innerHTML = '<h2>Not found</h2>';
   }
 }
