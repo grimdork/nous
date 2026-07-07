@@ -3,16 +3,20 @@ package plugin
 import (
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/d5/tengo/v2"
 	"github.com/grimdork/nous/internal/config"
+	"github.com/grimdork/nous/internal/models"
 )
 
+// ---------------------------------------------------------------------------
+// Compilation
+// ---------------------------------------------------------------------------
+
 func TestCompilePlugin(t *testing.T) {
-	e, err := NewEngine(&config.Config{
-		DataDir: t.TempDir(),
-	}, nil)
+	e, err := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,43 +68,50 @@ triggers := [{name: "notify", event: "pre_publish"}]
 	}
 }
 
-func TestPluginInvoke(t *testing.T) {
-	e, err := NewEngine(&config.Config{
-		DataDir: t.TempDir(),
-	}, nil)
+func TestCompileError(t *testing.T) {
+	e, err := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	src := []byte(`
+	tests := []struct {
+		name string
+		src  []byte
+	}{
+		{"malformed syntax", []byte(`plugin_name := "bad` + "\n")},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			_, _, err := e.compilePlugin("test", tc.src)
+			if err == nil {
+				t.Fatal("expected error")
+			}
+		})
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Invoke
+// ---------------------------------------------------------------------------
+
+func TestPluginInvoke(t *testing.T) {
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	if err := e.RegisterPlugin("invoke-test", []byte(`
 plugin_name := "Invoke Test"
 result := {}
-
-if action == "register" {
-}
 if action == "invoke" {
 	if args.capability == "echo" {
 		result = args
 	}
 }
-`)
-
-	_, compiled, err := e.compilePlugin("invoke-test", src)
-	if err != nil {
+`)); err != nil {
 		t.Fatal(err)
 	}
-
-	e.mu.Lock()
-	e.plugins["invoke-test"] = &PluginInstance{
-		Meta:     PluginMeta{ID: "invoke-test", Name: "Invoke Test"},
-		Compiled: compiled,
-	}
-	e.mu.Unlock()
 
 	result, err := e.Invoke("invoke-test", map[string]interface{}{
 		"capability": "echo",
 		"foo":        "bar",
-		"num":        42,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -114,7 +125,289 @@ if action == "invoke" {
 	}
 }
 
-func TestPluginFromDisk(t *testing.T) {
+func TestInvokeUnknownPlugin(t *testing.T) {
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	_, err := e.Invoke("nope", nil)
+	if err == nil {
+		t.Fatal("expected error for unknown plugin")
+	}
+}
+
+func TestInvokeNoResult(t *testing.T) {
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	if err := e.RegisterPlugin("silent", []byte(`
+plugin_name := "Silent"
+`)); err != nil {
+		t.Fatal(err)
+	}
+	result, err := e.Invoke("silent", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result != nil {
+		t.Fatalf("expected nil result, got %v", result)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Filter / Trigger pipeline
+// ---------------------------------------------------------------------------
+
+func TestRunFilter(t *testing.T) {
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	if err := e.RegisterPlugin("sanitizer", []byte(`
+text := import("text")
+plugin_name := "Sanitizer"
+result := {}
+filters := [{name: "strip-x", stage: "pre_publish", order: 1}]
+if action == "invoke" && args.capability == "filters" && args.name == "strip-x" {
+	result = {content: text.replace(args.content, "x", "")}
+}
+`)); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := e.RunFilter("sanitizer", "strip-x", "xoxo", "editor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != "oo" {
+		t.Fatalf("expected 'oo', got %q", out)
+	}
+}
+
+func TestRunFilterUnknown(t *testing.T) {
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	if err := e.RegisterPlugin("p", []byte(`plugin_name := "P"`)); err != nil {
+		t.Fatal(err)
+	}
+	out, err := e.RunFilter("p", "nope", "hello", "editor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != "hello" {
+		t.Fatalf("expected original content, got %q", out)
+	}
+}
+
+func TestRunFilterPluginNotFound(t *testing.T) {
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	out, err := e.RunFilter("nope", "f", "hello", "editor")
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if out != "hello" {
+		t.Fatalf("expected original content on error, got %q", out)
+	}
+}
+
+func TestRunTriggerAllows(t *testing.T) {
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	if err := e.RegisterPlugin("checker", []byte(`
+plugin_name := "Checker"
+result := {}
+triggers := [{name: "check", event: "pre_publish"}]
+if action == "invoke" && args.capability == "triggers" && args.name == "check" {
+	result = {allow: true}
+}
+`)); err != nil {
+		t.Fatal(err)
+	}
+
+	allow, msg, err := e.RunTrigger("checker", "check", "pre_publish", nil, testUser("editor"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !allow {
+		t.Fatalf("expected allow=true, got false (msg=%q)", msg)
+	}
+}
+
+func TestRunTriggerBlocks(t *testing.T) {
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	if err := e.RegisterPlugin("blocker", []byte(`
+plugin_name := "Blocker"
+result := {}
+triggers := [{name: "block", event: "pre_publish"}]
+if action == "invoke" && args.capability == "triggers" && args.name == "block" {
+	result = {allow: false, "error": "not ready"}
+}
+`)); err != nil {
+		t.Fatal(err)
+	}
+
+	allow, msg, err := e.RunTrigger("blocker", "block", "pre_publish", nil, testUser("editor"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if allow {
+		t.Fatal("expected allow=false")
+	}
+	if msg != "not ready" {
+		t.Fatalf("expected msg 'not ready', got %q", msg)
+	}
+}
+
+func TestRunTriggerPluginNotFound(t *testing.T) {
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	allow, msg, err := e.RunTrigger("nope", "x", "pre_publish", nil, testUser("editor"))
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if !allow {
+		t.Fatal("expected allow=true on error")
+	}
+	if msg != "" {
+		t.Fatalf("expected empty msg, got %q", msg)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// CheckRole
+// ---------------------------------------------------------------------------
+
+func TestCheckRole(t *testing.T) {
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	if err := e.RegisterPlugin("tools", []byte(`
+plugin_name := "Tools"
+admin_tools := [
+	{id: "admin-only", label: "Admin Only", min_role: "administrator"},
+	{id: "editor-allowed", label: "Editor", min_role: "editor"}
+]
+`)); err != nil {
+		t.Fatal(err)
+	}
+
+	if !e.CheckRole("tools", "admin-only", testUser("administrator")) {
+		t.Fatal("admin should have access to admin-only tool")
+	}
+	if e.CheckRole("tools", "admin-only", testUser("editor")) {
+		t.Fatal("editor should NOT have access to admin-only tool")
+	}
+	if !e.CheckRole("tools", "editor-allowed", testUser("editor")) {
+		t.Fatal("editor should have access to editor-allowed tool")
+	}
+	if e.CheckRole("tools", "editor-allowed", testUser("author")) {
+		t.Fatal("author should NOT have access to editor-allowed tool")
+	}
+	if e.CheckRole("nope", "x", testUser("administrator")) {
+		t.Fatal("should return false for unknown plugin")
+	}
+	if e.CheckRole("tools", "x", testUser("administrator")) {
+		t.Fatal("should return false for unknown tool")
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Capability helpers
+// ---------------------------------------------------------------------------
+
+func TestHasCapability(t *testing.T) {
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	if err := e.RegisterPlugin("multi", []byte(`
+plugin_name := "Multi"
+editor_buttons := [{id: "b1", label: "B1"}]
+filters := [{name: "f1", stage: "pre_publish", order: 1}]
+`)); err != nil {
+		t.Fatal(err)
+	}
+
+	if !e.HasCapability("multi", "editor_buttons") {
+		t.Fatal("expected editor_buttons")
+	}
+	if !e.HasCapability("multi", "filters") {
+		t.Fatal("expected filters")
+	}
+	if e.HasCapability("multi", "triggers") {
+		t.Fatal("expected no triggers")
+	}
+	if e.HasCapability("multi", "admin_tools") {
+		t.Fatal("expected no admin_tools")
+	}
+	if e.HasCapability("nope", "editor_buttons") {
+		t.Fatal("expected false for unknown plugin")
+	}
+}
+
+func TestHasCapabilityByFilter(t *testing.T) {
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	if e.HasCapabilityByFilter("pre_publish") {
+		t.Fatal("expected false with no plugins")
+	}
+
+	if err := e.RegisterPlugin("f", []byte(`
+plugin_name := "F"
+filters := [{name: "x", stage: "pre_publish", order: 1}]
+`)); err != nil {
+		t.Fatal(err)
+	}
+	if !e.HasCapabilityByFilter("pre_publish") {
+		t.Fatal("expected true after registering filter plugin")
+	}
+	if e.HasCapabilityByFilter("post_publish") {
+		t.Fatal("expected false for post_publish")
+	}
+}
+
+func TestHasTriggerByEvent(t *testing.T) {
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	if e.HasTriggerByEvent("pre_publish") {
+		t.Fatal("expected false with no plugins")
+	}
+
+	if err := e.RegisterPlugin("t", []byte(`
+plugin_name := "T"
+triggers := [{name: "x", event: "pre_publish"}]
+`)); err != nil {
+		t.Fatal(err)
+	}
+	if !e.HasTriggerByEvent("pre_publish") {
+		t.Fatal("expected true")
+	}
+	if e.HasTriggerByEvent("post_publish") {
+		t.Fatal("expected false for post_publish")
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Concurrent invoke
+// ---------------------------------------------------------------------------
+
+func TestConcurrentInvoke(t *testing.T) {
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	if err := e.RegisterPlugin("counter", []byte(`
+plugin_name := "Counter"
+result := 0
+if action == "invoke" && args.capability == "get" {
+	result = 42
+}
+`)); err != nil {
+		t.Fatal(err)
+	}
+
+	var wg sync.WaitGroup
+	for i := 0; i < 20; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			r, err := e.Invoke("counter", map[string]interface{}{"capability": "get"})
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			if r != int64(42) && r != float64(42) {
+				t.Errorf("unexpected result: %v (type %T)", r, r)
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+// ---------------------------------------------------------------------------
+// Load from disk
+// ---------------------------------------------------------------------------
+
+func TestLoadPluginFromDisk(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "hello.tengo"), []byte(`
 plugin_name := "Hello Plugin"
@@ -139,5 +432,75 @@ plugin_description := "Says hello"
 	}
 	if p.Meta.Name != "Hello Plugin" {
 		t.Fatalf("expected 'Hello Plugin', got %s", p.Meta.Name)
+	}
+}
+
+func TestLoadAllFromDisk(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "a.tengo"), []byte(`plugin_name := "A"`), 0644)
+	os.WriteFile(filepath.Join(dir, "b.tengo"), []byte(`plugin_name := "B"`), 0644)
+
+	e := &Engine{
+		plugins: make(map[string]*PluginInstance),
+		dir:     dir,
+		mods:    tengo.NewModuleMap(),
+	}
+
+	if err := e.LoadAll(); err != nil {
+		t.Fatal(err)
+	}
+	if len(e.plugins) != 2 {
+		t.Fatalf("expected 2 plugins, got %d", len(e.plugins))
+	}
+}
+
+func TestLoadAllIgnoresNonTengo(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "readme.txt"), []byte(`ignore`), 0644)
+	os.WriteFile(filepath.Join(dir, "p.tengo"), []byte(`plugin_name := "P"`), 0644)
+
+	e := &Engine{
+		plugins: make(map[string]*PluginInstance),
+		dir:     dir,
+		mods:    tengo.NewModuleMap(),
+	}
+
+	if err := e.LoadAll(); err != nil {
+		t.Fatal(err)
+	}
+	if len(e.plugins) != 1 {
+		t.Fatalf("expected 1 plugin, got %d", len(e.plugins))
+	}
+}
+
+// ---------------------------------------------------------------------------
+// List
+// ---------------------------------------------------------------------------
+
+func TestList(t *testing.T) {
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	if len(e.List()) != 0 {
+		t.Fatal("expected empty list")
+	}
+	e.RegisterPlugin("a", []byte(`plugin_name := "A"`))
+	e.RegisterPlugin("b", []byte(`plugin_name := "B"`))
+	if len(e.List()) != 2 {
+		t.Fatalf("expected 2, got %d", len(e.List()))
+	}
+	if e.List()[0].Meta.ID != "a" {
+		t.Fatalf("expected sorted by ID; first should be 'a', got %s", e.List()[0].Meta.ID)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+func testUser(role string) *models.User {
+	return &models.User{
+		ID:          1,
+		Email:       "test@test.com",
+		DisplayName: "Test",
+		Role:        role,
 	}
 }

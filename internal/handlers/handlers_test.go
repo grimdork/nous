@@ -9,6 +9,7 @@ import (
 
 	"github.com/grimdork/nous/internal/config"
 	"github.com/grimdork/nous/internal/database"
+	"github.com/grimdork/nous/internal/plugin"
 	"github.com/grimdork/nous/internal/publisher"
 	"github.com/grimdork/nous/internal/session"
 	"github.com/grimdork/nous/internal/template"
@@ -70,6 +71,12 @@ func newTestFixture(t *testing.T) *testFixture {
 	tmpl := template.New(templates.Core, "")
 	pub := publisher.New(db, tmpl, cfg.DataDir)
 	h := New(cfg, db, sessions, tmpl, pub)
+
+	pe, err := plugin.NewEngine(cfg, db)
+	if err != nil {
+		t.Fatalf("creating plugin engine: %s", err)
+	}
+	h.SetPluginEngine(pe)
 
 	csrfToken, err := generateCSRFToken()
 	if err != nil {

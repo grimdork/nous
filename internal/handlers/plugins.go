@@ -13,6 +13,15 @@ func (h *Handler) handlePlugins(w http.ResponseWriter, r *http.Request, idStr st
 		return
 	}
 
+	if h.plugins == nil {
+		if idStr != "" {
+			notFound(w, "Plugin")
+		} else {
+			writeJSON(w, http.StatusOK, map[string]any{"plugins": []any{}})
+		}
+		return
+	}
+
 	if !requireEditor(w, user) {
 		return
 	}
@@ -78,6 +87,10 @@ func (h *Handler) handlePlugins(w http.ResponseWriter, r *http.Request, idStr st
 }
 
 func (h *Handler) handlePluginAdminRPC(w http.ResponseWriter, r *http.Request, pluginID string, user *models.User) {
+	if h.plugins == nil {
+		notFound(w, "Plugin")
+		return
+	}
 	if !requireEditor(w, user) {
 		return
 	}

@@ -46,7 +46,7 @@ func dbModule(db *database.DB, cfg *config.Config) map[string]tengo.Object {
 				return &tengo.Error{Value: &tengo.String{Value: err.Error()}}, nil
 			}
 
-			var result []map[string]interface{}
+			var result []interface{}
 			for rows.Next() {
 				vals := make([]interface{}, len(cols))
 				valPtrs := make([]interface{}, len(cols))

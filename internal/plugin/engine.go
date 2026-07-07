@@ -149,6 +149,18 @@ func (e *Engine) Load(id string) error {
 	return nil
 }
 
+// RegisterPlugin compiles source and registers the plugin without touching disk.
+func (e *Engine) RegisterPlugin(id string, src []byte) error {
+	meta, compiled, err := e.compilePlugin(id, src)
+	if err != nil {
+		return err
+	}
+	e.mu.Lock()
+	e.plugins[id] = &PluginInstance{Meta: *meta, Compiled: compiled}
+	e.mu.Unlock()
+	return nil
+}
+
 func (e *Engine) compilePlugin(id string, src []byte) (*PluginMeta, *tengo.Compiled, error) {
 	script := tengo.NewScript(src)
 	script.SetImports(e.mods)
