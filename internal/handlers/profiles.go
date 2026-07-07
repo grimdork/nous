@@ -80,6 +80,7 @@ func (h *Handler) handleProfiles(w http.ResponseWriter, r *http.Request, idStr s
 		}
 		var body struct {
 			Name string `json:"name"`
+			Slug string `json:"slug"`
 		}
 		if !decodeJSON(w, r, &body) {
 			return
@@ -88,7 +89,7 @@ func (h *Handler) handleProfiles(w http.ResponseWriter, r *http.Request, idStr s
 			badRequest(w, "Name is required")
 			return
 		}
-		if err := h.db.UpdateProfile(id, body.Name); err != nil {
+		if err := h.db.UpdateProfile(id, body.Name, body.Slug); err != nil {
 			serverError(w, err)
 			return
 		}

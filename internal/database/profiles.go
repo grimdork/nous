@@ -51,8 +51,8 @@ func (db *DB) ListProfiles(siteID int64) ([]models.AttributionProfile, error) {
 	return items, rows.Err()
 }
 
-func (db *DB) UpdateProfile(id int64, name string) error {
-	_, err := db.ExecQ("UPDATE attribution_profiles SET name = ? WHERE id = ?", name, id)
+func (db *DB) UpdateProfile(id int64, name, slug string) error {
+	_, err := db.ExecQ("UPDATE attribution_profiles SET name = ?, slug = ? WHERE id = ?", name, slug, id)
 	if err != nil {
 		return fmt.Errorf("updating profile: %w", err)
 	}

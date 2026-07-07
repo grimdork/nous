@@ -22,6 +22,7 @@ async function renderProfiles(container) {
         '<td>' + members.length + ' member(s)</td>' +
         '<td>';
       if (currentUser.isEditor && p.type !== 'personal') {
+        html += '<button class="pure-button btn-sm" onclick="editProfile(' + p.id + ')">Edit</button> ';
         html += '<button class="pure-button btn-sm" onclick="editProfileMembers(' + p.id + ')">Members</button> ';
         html += '<button class="pure-button btn-sm btn-danger" onclick="deleteProfile(' + p.id + ')">Delete</button>';
       }
@@ -53,6 +54,33 @@ async function saveProfile() {
   if (res.error) { showToast('Error: ' + res.error); return; }
   closeModal();
   showToast('Profile created');
+  navigateTo('profiles');
+}
+
+function editProfile(profileId) {
+  apiFetch(AdminPath + 'api/profiles/' + profileId).then(function(data) {
+    var p = data.profile || {};
+    openModal('Edit Profile',
+      '<input type="hidden" id="edit-profile-id" value="' + p.id + '">' +
+      '<div class="form-group"><label>Name</label><input id="edit-profile-name" class="pure-input-1" value="' + esc(p.name) + '"></div>' +
+      '<div class="form-group"><label>Slug (username)</label><input id="edit-profile-slug" class="pure-input-1" value="' + esc(p.slug) + '"></div>' +
+      '<button class="pure-button" onclick="closeModal()">Cancel</button> ' +
+      '<button class="pure-button pure-button-primary" onclick="saveProfileEdit()">Save</button>'
+    );
+  });
+}
+
+async function saveProfileEdit() {
+  var id = document.getElementById('edit-profile-id').value;
+  var name = document.getElementById('edit-profile-name').value.trim();
+  var slug = document.getElementById('edit-profile-slug').value.trim();
+  if (!name) { showToast('Name is required'); return; }
+  var res = await apiFetch(AdminPath + 'api/profiles/' + id, {
+    method: 'PUT', body: JSON.stringify({ name: name, slug: slug })
+  });
+  if (res.error) { showToast('Error: ' + res.error); return; }
+  closeModal();
+  showToast('Profile updated');
   navigateTo('profiles');
 }
 

@@ -211,6 +211,159 @@ func TestMigrationRecordingError(t *testing.T) {
 	}
 }
 
+func TestMigrationGapV9(t *testing.T) {
+	db, err := Open(":memory:")
+	if err != nil {
+		t.Fatalf("opening db: %s", err)
+	}
+	t.Cleanup(func() { db.Close() })
+
+	// Create schema_migrations table manually and seed v1–v8
+	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for v := 1; v <= 8; v++ {
+		_, err = db.ExecQ("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)", v, "2024-01-01T00:00:00Z")
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Create base tables that v1 of the old series would have created,
+	// with the minimal schema v9 needs (users, sites, pages).
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS users (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			email TEXT UNIQUE NOT NULL,
+			password_hash TEXT NOT NULL,
+			display_name TEXT NOT NULL DEFAULT '',
+			role TEXT NOT NULL DEFAULT 'user',
+			created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+			updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+		);
+		CREATE TABLE IF NOT EXISTS sites (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL DEFAULT '',
+			domain TEXT UNIQUE NOT NULL DEFAULT '',
+			owner_id INTEGER REFERENCES users(id),
+			theme TEXT NOT NULL DEFAULT 'core',
+			created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+		);
+		CREATE TABLE IF NOT EXISTS pages (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+			type TEXT NOT NULL DEFAULT 'page',
+			title TEXT NOT NULL DEFAULT '',
+			slug TEXT NOT NULL DEFAULT '',
+			content TEXT NOT NULL DEFAULT '',
+			author_id INTEGER NOT NULL REFERENCES users(id),
+			status TEXT NOT NULL DEFAULT 'draft',
+			template TEXT NOT NULL DEFAULT '',
+			published_at TEXT,
+			created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+			updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+			is_home INTEGER NOT NULL DEFAULT 0,
+			path TEXT NOT NULL DEFAULT '',
+			show_navbar INTEGER NOT NULL DEFAULT 1,
+			gallery_id INTEGER,
+			gallery_type TEXT NOT NULL DEFAULT 'grid',
+			sidebar_pos TEXT NOT NULL DEFAULT 'right',
+			blog_style TEXT NOT NULL DEFAULT 'index',
+			sidebar_mode TEXT NOT NULL DEFAULT 'categories',
+			posts_per_page INTEGER NOT NULL DEFAULT 5,
+			UNIQUE(site_id, slug)
+		)
+	`)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Insert sample data
+	_, err = db.ExecQ("INSERT INTO users (email, password_hash, display_name, role) VALUES (?, ?, ?, ?)",
+		"admin@test.com", "hash", "Admin", "administrator")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.ExecQ("INSERT INTO sites (name, domain, owner_id) VALUES (?, ?, ?)",
+		"Test Site", "example.com", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.ExecQ("INSERT INTO pages (site_id, title, slug, author_id, status) VALUES (?, ?, ?, ?, ?)",
+		1, "Test Post", "test-post", 1, "published")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	db.Driver = "sqlite"
+
+	// Run migrations — v1 and v2 are recorded so they're skipped; v9 should run
+	if err := db.RunMigrations(); err != nil {
+		t.Fatalf("RunMigrations: %s", err)
+	}
+
+	// Assert v9 was recorded
+	var count int
+	err = db.QueryRowQ("SELECT COUNT(*) FROM schema_migrations WHERE version = ?", 9).Scan(&count)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Fatalf("expected v9 recorded, got %d", count)
+	}
+
+	// Assert tables were created
+	var tblCount int
+	db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='attribution_profiles'").Scan(&tblCount)
+	if tblCount != 1 {
+		t.Fatal("attribution_profiles table not found after v9 migration")
+	}
+	db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='profile_members'").Scan(&tblCount)
+	if tblCount != 1 {
+		t.Fatal("profile_members table not found after v9 migration")
+	}
+
+	// Assert column exists
+	var colCount int
+	db.QueryRow("SELECT COUNT(*) FROM pragma_table_info('pages') WHERE name='attribution_profile_id'").Scan(&colCount)
+	if colCount != 1 {
+		t.Fatal("attribution_profile_id column not found on pages after v9 migration")
+	}
+
+	// Assert personal profile was created
+	var profileID int64
+	err = db.QueryRowQ("SELECT id FROM attribution_profiles WHERE slug = ? AND type = 'personal'", "profile-1").Scan(&profileID)
+	if err != nil {
+		t.Fatalf("personal profile not created: %s", err)
+	}
+
+	// Assert profile member was created
+	var memberCount int
+	err = db.QueryRowQ("SELECT COUNT(*) FROM profile_members WHERE profile_id = ? AND user_id = ?", profileID, 1).Scan(&memberCount)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if memberCount != 1 {
+		t.Fatal("profile member not created")
+	}
+
+	// Assert pages.attribution_profile_id was populated
+	var pageProfileID *int64
+	err = db.QueryRowQ("SELECT attribution_profile_id FROM pages WHERE id = ?", 1).Scan(&pageProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pageProfileID == nil || *pageProfileID != profileID {
+		t.Fatalf("expected page attribution_profile_id %d, got %v", profileID, pageProfileID)
+	}
+
+	// Re-run should be idempotent
+	if err := db.RunMigrations(); err != nil {
+		t.Fatalf("second RunMigrations: %s", err)
+	}
+}
+
 func TestRawSQLitePath(t *testing.T) {
 	tests := []struct {
 		name string
