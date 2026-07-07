@@ -9,7 +9,8 @@
     "header": "shared/header.gohtml",
     "footer": "shared/footer.gohtml",
     "sidebar": "shared/sidebar.gohtml",
-    "sidebar-blog": "shared/sidebar-blog.gohtml"
+    "sidebar-blog": "shared/sidebar-blog.gohtml",
+    "sidebar-attachments": "shared/sidebar-attachments.gohtml"
   },
 
   "page_types": {

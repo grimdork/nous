@@ -16,6 +16,7 @@ type Page struct {
 	AttributionProfileID    *int64     `json:"attribution_profile_id"`
 	ShowNavbar      bool       `json:"show_navbar"`
 	SidebarMode     string     `json:"sidebar_mode"`
+	AttachmentsTitle string    `json:"attachments_title"`
 	GalleryID       *int64     `json:"gallery_id"`
 	GalleryType     string     `json:"gallery_type"`
 	SidebarPos      string     `json:"sidebar_pos"`

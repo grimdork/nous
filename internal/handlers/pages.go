@@ -33,11 +33,13 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 			for i, m := range media {
 				mediaIDs[i] = m.ID
 			}
+			atts, _ := h.db.ListPageAttachments(id)
 			writeJSON(w, http.StatusOK, map[string]any{
-				"page":       page,
-				"categories": cats,
-				"tags":       tags,
-				"media_ids":  mediaIDs,
+				"page":        page,
+				"categories":  cats,
+				"tags":        tags,
+				"media_ids":   mediaIDs,
+				"attachments": atts,
 			})
 			return
 		}

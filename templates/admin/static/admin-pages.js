@@ -150,10 +150,12 @@ async function editPage(id) {
     page = data.page || {};
     page._category_ids = (data.categories || []).map(function(c) { return c.id; });
     page._tag_ids = (data.tags || []).map(function(t) { return t.id; });
+    page._attachments = data.attachments || [];
     currentEditPage = page;
   } else {
     currentEditPage = null;
     page.type = 'page';
+    page._attachments = [];
   }
   showPageForm(id, page);
 }
@@ -203,6 +205,7 @@ function showPageForm(id, page) {
     { value: 'none', label: 'None' },
     { value: 'categories', label: 'Categories' },
     { value: 'blog', label: 'Blog' },
+    { value: 'attachments', label: 'Attachments' },
   ];
   sidebarOptions.forEach(function(so) {
     var checked = sidebarMode === so.value ? ' checked' : '';
@@ -241,7 +244,15 @@ function showPageForm(id, page) {
     '<option value="grid"' + (page.gallery_type === 'grid' ? ' selected' : '') + '>Grid</option>' +
     '<option value="masonry"' + (page.gallery_type === 'masonry' ? ' selected' : '') + '>Masonry</option>' +
     '<option value="slideshow"' + (page.gallery_type === 'slideshow' ? ' selected' : '') + '>Slideshow</option>' +
-    '</select></div></div>';
+    '</select></div></div>' +
+    '<div id="section-attachments" class="page-type-section"' + (initialType === 'gallery' ? ' style="display:none"' : '') + '>' +
+    '<div style="margin-top:1rem;border-top:1px solid var(--color-border);padding-top:1rem">' +
+    '<h4 style="margin:0 0 0.5rem">File Attachments</h4>' +
+    '<div class="form-group"><label>Sidebar title</label>' +
+    '<input id="page-attachments-title" class="pure-input-1" style="max-width:300px" value="' + esc(page.attachments_title || 'Downloads') + '"></div>' +
+    '<input type="hidden" id="page-attachments-data" value="' + esc(JSON.stringify(page._attachments || [])) + '">' +
+    '<div id="page-attachments-list"></div>' +
+    '<button class="pure-button btn-sm" onclick="addPageAttachment()" style="margin-top:0.5rem">+ Add Attachment</button></div></div>';
 
   html += '<div style="display:flex;gap:0.5rem">' +
     '<button class="pure-button" onclick="savePageFromWizard(' + id + ', false)">Save Draft</button>' +
@@ -295,6 +306,8 @@ function showPageForm(id, page) {
       sel.innerHTML = opts;
     }
   });
+
+  renderAttachmentsList();
 }
 
 function selectPageType(type) {
@@ -403,10 +416,23 @@ async function savePageFromWizard(id, publish) {
     }
   }
 
+  var attTitleEl = document.getElementById('page-attachments-title');
+  if (attTitleEl) body.attachments_title = attTitleEl.value;
+
   var method = id > 0 ? 'PUT' : 'POST';
   var url = id > 0 ? AdminPath + 'api/pages/' + id : AdminPath + 'api/pages';
   var res = await apiFetch(url, { method: method, body: JSON.stringify(body) });
   if (res.error) { console.error('API error:', res.error); showToast('Error: ' + res.error); return; }
+
+  var pageId = id > 0 ? id : (res.page ? res.page.id : 0);
+  if (pageId > 0) {
+    var atts = getAttachmentsData();
+    if (atts.length > 0) {
+      await apiFetch(AdminPath + 'api/page-attachments?page_id=' + pageId, {
+        method: 'PUT', body: JSON.stringify({ attachments: atts })
+      });
+    }
+  }
 
   window.currentQuillEditor = null;
   closeModal();
@@ -585,10 +611,61 @@ async function savePost(id, publish) {
 
 async function deletePost(id) {
   if (!await confirmModal('Delete this post? This cannot be undone.')) return;
-  var res = await apiFetch(AdminPath + 'api/pages/' + id, { method: 'DELETE' });
+  var res = await apiFetch(AdminPath + 'api/posts/' + id, { method: 'DELETE' });
   if (res.error) { console.error('API error:', res.error); showToast('Error: ' + res.error); return; }
   window.currentQuillEditor = null;
   closeModal();
   showToast('Post deleted');
   navigateTo('posts');
+}
+
+function renderAttachmentsList() {
+  var dataEl = document.getElementById('page-attachments-data');
+  if (!dataEl) return;
+  var atts = [];
+  try { atts = JSON.parse(dataEl.value) || []; } catch(e) {}
+  var container = document.getElementById('page-attachments-list');
+  if (!container) return;
+  var html = '';
+  atts.forEach(function(a, i) {
+    html += '<div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.25rem">' +
+      '<input type="number" class="page-attachment-media" style="max-width:80px" value="' + (a.media_id || '') + '" placeholder="Media ID" onchange="updateAttachment(' + i + ', this.value, null)">' +
+      '<input type="text" class="page-attachment-title" style="flex:1" value="' + esc(a.title || '') + '" placeholder="Display title" onchange="updateAttachment(' + i + ', null, this.value)">' +
+      '<button class="pure-button btn-sm btn-danger" style="padding:0 6px;font-size:12px" onclick="removeAttachment(' + i + ')">✕</button></div>';
+  });
+  container.innerHTML = html;
+}
+
+function getAttachmentsData() {
+  var dataEl = document.getElementById('page-attachments-data');
+  if (!dataEl) return [];
+  try { return JSON.parse(dataEl.value) || []; } catch(e) { return []; }
+}
+
+function setAttachmentsData(atts) {
+  var dataEl = document.getElementById('page-attachments-data');
+  if (dataEl) dataEl.value = JSON.stringify(atts);
+}
+
+function updateAttachment(idx, mediaId, title) {
+  var atts = getAttachmentsData();
+  if (idx >= 0 && idx < atts.length) {
+    if (mediaId !== null) atts[idx].media_id = parseInt(mediaId) || 0;
+    if (title !== null) atts[idx].title = title;
+  }
+  setAttachmentsData(atts);
+}
+
+function addPageAttachment() {
+  var atts = getAttachmentsData();
+  atts.push({ media_id: 0, title: '' });
+  setAttachmentsData(atts);
+  renderAttachmentsList();
+}
+
+function removeAttachment(idx) {
+  var atts = getAttachmentsData();
+  atts.splice(idx, 1);
+  setAttachmentsData(atts);
+  renderAttachmentsList();
 }

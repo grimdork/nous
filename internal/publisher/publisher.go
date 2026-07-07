@@ -103,6 +103,12 @@ func (p *Publisher) renderComposed(w io.Writer, siteID int64, pageType string, d
 		}
 		data["HasSidebar"] = true
 		data["ShowSidebarTabs"] = true
+	case "attachments":
+		if cp, ok := theme.Components["sidebar-attachments"]; ok {
+			components = append(components, p.themePath(theme, cp))
+		}
+		data["HasSidebar"] = true
+		data["ShowSidebarTabs"] = false
 	default:
 		if cp, ok := theme.Components["sidebar"]; ok {
 			components = append(components, p.themePath(theme, cp))

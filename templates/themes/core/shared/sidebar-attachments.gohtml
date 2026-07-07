@@ -1,0 +1,14 @@
+{{define "sidebar"}}
+<aside class="sidebar">
+  {{if .PageAttachments}}
+  <div class="sidebar-widget">
+    <h3>{{.AttachmentsTitle}}</h3>
+    <ul>
+      {{range .PageAttachments}}
+      <li><a href="/_media/{{.Filename}}">{{if .Title}}{{.Title}}{{else}}{{.OriginalName}}{{end}}</a></li>
+      {{end}}
+    </ul>
+  </div>
+  {{end}}
+</aside>
+{{end}}

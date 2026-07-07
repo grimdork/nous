@@ -204,6 +204,47 @@ func (p *Publisher) PublishPage(page *models.Page) error {
 	data["SiteFooter"] = footerHTML
 	data["ShowFooter"] = footerHTML != "" && matchFooterType(footerFilter, page.Type)
 
+	atts, err := p.db.ListPageAttachments(page.ID)
+	if err != nil {
+		fx.Flogln(os.Stderr, "Error loading attachments for page {}: {}", page.ID, err)
+	}
+	if len(atts) > 0 {
+		type attMedia struct {
+			Title        string
+			Filename     string
+			OriginalName string
+		}
+		var sidebarAtts []attMedia
+		var sb strings.Builder
+		sb.WriteString(`<div class="page-attachments"><h3>`)
+		sb.WriteString(template.HTMLEscapeString(page.AttachmentsTitle))
+		sb.WriteString(`</h3><ul>`)
+		for _, a := range atts {
+			m, mErr := p.db.GetMedia(a.MediaID)
+			if mErr != nil {
+				continue
+			}
+			sidebarAtts = append(sidebarAtts, attMedia{
+				Title:        a.Title,
+				Filename:     m.Filename,
+				OriginalName: m.OriginalName,
+			})
+			sb.WriteString(`<li><a href="/_media/`)
+			sb.WriteString(template.URLQueryEscaper(m.Filename))
+			sb.WriteString(`">`)
+			if a.Title != "" {
+				sb.WriteString(template.HTMLEscapeString(a.Title))
+			} else {
+				sb.WriteString(template.HTMLEscapeString(m.OriginalName))
+			}
+			sb.WriteString(`</a></li>`)
+		}
+		sb.WriteString(`</ul></div>`)
+		page.Content = strings.ReplaceAll(page.Content, "[attachments]", sb.String())
+		data["AttachmentsTitle"] = page.AttachmentsTitle
+		data["PageAttachments"] = sidebarAtts
+	}
+
 	sidebarMode := page.SidebarModeOrDefault()
 	if page.Type == "post" {
 		sidebarMode = "blog"

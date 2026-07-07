@@ -26,6 +26,14 @@ type MediaFolder struct {
 	CreatedAt Timestamp `json:"created_at"`
 }
 
+type PageAttachment struct {
+	ID        int64  `json:"id"`
+	PageID    int64  `json:"page_id"`
+	MediaID   int64  `json:"media_id"`
+	Title     string `json:"title"`
+	SortOrder int    `json:"sort_order"`
+}
+
 type MediaVersion struct {
 	ID         int64     `json:"id"`
 	MediaID    int64     `json:"media_id"`
