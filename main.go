@@ -64,18 +64,25 @@ func main() {
 	}
 
 	if userSpec := opt.GetString("create-user"); userSpec != "" {
-		parts := strings.SplitN(userSpec, ":", 3)
+		parts := strings.SplitN(userSpec, ":", 4)
 		if len(parts) < 2 {
-			fx.Fprintln(os.Stderr, "{danger}Error:{reset} --create-user requires email:password[:role]")
+			fx.Fprintln(os.Stderr, "{danger}Error:{reset} --create-user requires email:password[:role[:display_name]]")
 			os.Exit(2)
 		}
 		email := parts[0]
 		password := parts[1]
 		role := "contributor"
+		displayName := ""
 		if len(parts) > 2 {
 			role = parts[2]
 		}
-		if err := cmd.CreateUser(email, password, role, opt.GetString("db")); err != nil {
+		if len(parts) > 3 {
+			displayName = parts[3]
+		}
+		if displayName == "" {
+			displayName = email
+		}
+		if err := cmd.CreateUser(email, password, role, displayName, opt.GetString("db")); err != nil {
 			fx.Fprintln(os.Stderr, "{danger}Error:{reset} {}", err)
 			os.Exit(1)
 		}

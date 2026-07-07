@@ -107,6 +107,12 @@ func (db *DB) EnsurePersonalProfile(siteID, userID int64, displayName string) (*
 	if err == nil {
 		for _, p := range existing {
 			if p.Slug == slug {
+				if p.Name != displayName {
+					if err := db.UpdateProfile(p.ID, displayName, slug); err != nil {
+						return nil, err
+					}
+					p.Name = displayName
+				}
 				return &p, nil
 			}
 		}

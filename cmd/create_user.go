@@ -9,7 +9,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-func CreateUser(email, password, role, dsn string) error {
+func CreateUser(email, password, role, displayName, dsn string) error {
 	db, err := database.Open(dsn)
 	if err != nil {
 		return fmt.Errorf("opening database: %w", err)
@@ -25,7 +25,7 @@ func CreateUser(email, password, role, dsn string) error {
 		return fmt.Errorf("hashing password: %w", err)
 	}
 
-	user, err := db.CreateUser(email, string(hash), email, role)
+	user, err := db.CreateUser(email, string(hash), displayName, role)
 	if err != nil {
 		return fmt.Errorf("creating user: %w", err)
 	}
@@ -35,12 +35,12 @@ func CreateUser(email, password, role, dsn string) error {
 		return fmt.Errorf("ensuring default site: %w", err)
 	}
 
-	if _, err := db.EnsurePersonalProfile(site.ID, user.ID, email); err != nil {
+	if _, err := db.EnsurePersonalProfile(site.ID, user.ID, displayName); err != nil {
 		fx.Flogln(os.Stderr, "Warning: could not create personal profile: {}", err)
 	}
 
 	if role == "contributor" {
-		folderName := email + "'s Uploads"
+		folderName := displayName + "'s Uploads"
 		if _, err := db.EnsureContributorFolder(site.ID, user.ID, folderName); err != nil {
 			fx.Flogln(os.Stderr, "Warning: could not create contributor folder: {}", err)
 		}

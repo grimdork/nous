@@ -17,7 +17,7 @@ func TestCreateUser(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "test.db")
 	dsn := "file:" + dbPath + "?cache=shared"
 
-	err := CreateUser("test@example.com", "password123", "admin", dsn)
+	err := CreateUser("test@example.com", "password123", "admin", "test@example.com", dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestCreateUserWithEditorRole(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "test.db")
 	dsn := "file:" + dbPath + "?cache=shared"
 
-	err := CreateUser("editor@test.com", "pass", "editor", dsn)
+	err := CreateUser("editor@test.com", "pass", "editor", "editor@test.com", dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestCreateUserEnsuresDefaultSite(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "test.db")
 	dsn := "file:" + dbPath + "?cache=shared"
 
-	err := CreateUser("siteowner@test.com", "pass", "admin", dsn)
+	err := CreateUser("siteowner@test.com", "pass", "admin", "siteowner@test.com", dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestCreateUserEnsuresDefaultSite(t *testing.T) {
 }
 
 func TestCreateUserWithInvalidDSN(t *testing.T) {
-	err := CreateUser("fail@test.com", "pass", "admin", "")
+	err := CreateUser("fail@test.com", "pass", "admin", "fail@test.com", "")
 	if err == nil {
 		t.Fatal("expected error with empty DSN")
 	}
@@ -99,12 +99,12 @@ func TestCreateUserDuplicateEmail(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "test.db")
 	dsn := "file:" + dbPath + "?cache=shared"
 
-	err := CreateUser("dup@test.com", "pass", "admin", dsn)
+	err := CreateUser("dup@test.com", "pass", "admin", "dup@test.com", dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	err = CreateUser("dup@test.com", "other", "editor", dsn)
+	err = CreateUser("dup@test.com", "other", "editor", "dup@test.com", dsn)
 	if err == nil {
 		t.Fatal("expected error for duplicate email")
 	}
@@ -170,7 +170,7 @@ func TestCreateUserWritesToStderr(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "test.db")
 	dsn := "file:" + dbPath + "?cache=shared"
 
-	err := CreateUser("logcheck@test.com", "pass", "admin", dsn)
+	err := CreateUser("logcheck@test.com", "pass", "admin", "logcheck@test.com", dsn)
 	if err != nil {
 		os.Stderr = oldStderr
 		t.Fatal(err)

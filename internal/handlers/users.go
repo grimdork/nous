@@ -34,9 +34,10 @@ func (h *Handler) handleUsers(w http.ResponseWriter, r *http.Request, idStr stri
 
 	case "POST":
 		var body struct {
-			Email    string `json:"email"`
-			Password string `json:"password"`
-			Role     string `json:"role"`
+			Email       string `json:"email"`
+			Password    string `json:"password"`
+			Role        string `json:"role"`
+			DisplayName string `json:"display_name"`
 		}
 		if !decodeJSON(w, r, &body) {
 			return
@@ -48,12 +49,15 @@ func (h *Handler) handleUsers(w http.ResponseWriter, r *http.Request, idStr stri
 		if body.Role == "" {
 			body.Role = "contributor"
 		}
+		if body.DisplayName == "" {
+			body.DisplayName = body.Email
+		}
 		hash, err := bcrypt.GenerateFromPassword([]byte(body.Password), bcrypt.DefaultCost)
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to hash password"})
 			return
 		}
-		created, err := h.db.CreateUser(body.Email, string(hash), body.Email, body.Role)
+		created, err := h.db.CreateUser(body.Email, string(hash), body.DisplayName, body.Role)
 		if err != nil {
 			serverError(w, err)
 			return
@@ -97,6 +101,8 @@ func (h *Handler) handleUsers(w http.ResponseWriter, r *http.Request, idStr stri
 				return
 			}
 		}
+		siteID := h.getSiteID(r)
+		h.ensureUserSetup(siteID, updated)
 		writeOK(w)
 
 	case "DELETE":
