@@ -10,10 +10,10 @@ type User struct {
 	UpdatedAt    Timestamp `json:"updated_at"`
 }
 
-func (u *User) IsAdministrator() bool { return u.Role == "administrator" }
-func (u *User) IsEditor() bool        { return u.Role == "editor" || u.IsAdministrator() }
+func (u *User) IsAdministrator() bool { return u.Role == "administrator" || u.Role == "admin" }
+func (u *User) IsEditor() bool        { return u.Role == "editor" || u.Role == "administrator" || u.Role == "admin" }
 func (u *User) IsAuthor() bool        { return u.Role == "author" }
-func (u *User) IsContributor() bool   { return u.Role == "contributor" }
+func (u *User) IsContributor() bool   { return u.Role == "contributor" || u.Role == "user" }
 func (u *User) CanPublish() bool      { return !u.IsContributor() }
 func (u *User) CanManageContent() bool { return u.IsEditor() }
 func (u *User) CanManageSettings() bool { return u.IsAdministrator() }
