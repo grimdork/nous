@@ -678,59 +678,70 @@ function removeAttachment(idx) {
 }
 
 async function loadPluginEditorButtons() {
-  var editor = window.currentQuillEditor;
-  if (!editor) return;
-  var data = await apiFetch(AdminPath + 'api/plugins');
-  var plugins = data.plugins || [];
-  var container = document.querySelector('#editor-container .ql-toolbar');
-  if (!container) return;
-  var added = false;
-  plugins.forEach(function(p) {
-    if (p.error) return;
-    if (!p.capabilities || !p.capabilities.editor_buttons) return;
-    if (p.capabilities.editor_buttons.length === 0) return;
-    var span = document.createElement('span');
-    span.className = 'ql-formats';
-    span.style.cssText = 'border-left:1px solid #ccc;padding-left:4px;margin-left:4px';
-    p.capabilities.editor_buttons.forEach(function(btn) {
-      var b = document.createElement('button');
-      b.textContent = btn.label || btn.id;
-      b.title = (p.name || p.id) + ': ' + (btn.label || btn.id);
-      b.style.cssText = 'font-size:11px;padding:2px 6px;cursor:pointer;background:none;border:1px solid transparent;border-radius:3px;white-space:nowrap';
-      b.onmouseover = function() { this.style.borderColor = '#ccc'; };
-      b.onmouseout = function() { this.style.borderColor = 'transparent'; };
-      b.onclick = function(e) {
-        e.preventDefault();
-        invokePluginEditorButton(p.id, btn.id);
-      };
-      span.appendChild(b);
+  try {
+    var editor = window.currentQuillEditor;
+    if (!editor) return;
+    var toolbar = editor.getModule('toolbar');
+    if (!toolbar || !toolbar.container) { console.warn('plugins: no toolbar found'); return; }
+    var container = toolbar.container;
+    var data = await apiFetch(AdminPath + 'api/plugins');
+    var plugins = data.plugins || [];
+    var count = 0;
+    plugins.forEach(function(p) {
+      if (p.error) return;
+      if (!p.capabilities || !p.capabilities.editor_buttons) return;
+      if (p.capabilities.editor_buttons.length === 0) return;
+      var span = document.createElement('span');
+      span.className = 'ql-formats';
+      span.style.cssText = 'border-left:1px solid #ccc;padding-left:4px;margin-left:4px';
+      p.capabilities.editor_buttons.forEach(function(btn) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = btn.label || btn.id;
+        b.title = (p.name || p.id) + ' \u2014 ' + (btn.label || btn.id);
+        b.style.cssText = 'font-size:11px;padding:2px 6px;cursor:pointer;background:none;border:1px solid transparent;border-radius:3px;white-space:nowrap';
+        b.onmouseover = function() { this.style.borderColor = '#ccc'; };
+        b.onmouseout = function() { this.style.borderColor = 'transparent'; };
+        b.onclick = function(e) {
+          e.preventDefault();
+          invokePluginEditorButton(p.id, btn.id);
+        };
+        span.appendChild(b);
+        count++;
+      });
+      container.appendChild(span);
     });
-    container.appendChild(span);
-    added = true;
-  });
+  } catch(e) {
+    console.error('plugins: loadPluginEditorButtons error:', e);
+  }
 }
 
 async function loadPluginPageTypes() {
-  var container = document.querySelector('#modal-body > div > div:first-child');
-  if (!container) return;
-  var data = await apiFetch(AdminPath + 'api/plugins');
-  var plugins = data.plugins || [];
-  var added = false;
-  plugins.forEach(function(p) {
-    if (p.error) return;
-    if (!p.capabilities || !p.capabilities.page_types) return;
-    if (p.capabilities.page_types.length === 0) return;
-    p.capabilities.page_types.forEach(function(pt) {
-      var card = document.createElement('div');
-      card.className = 'type-card';
-      card.dataset.type = 'plugin:' + p.id + ':' + pt.id;
-      card.onclick = function() { selectPageType(this.dataset.type); };
-      card.innerHTML = '<div style="font-size:1.5rem;margin-bottom:0.25rem">🧩</div>' +
-        '<div style="font-size:0.8125rem;font-weight:600">' + esc(pt.label) + '</div>';
-      container.appendChild(card);
-      added = true;
+  try {
+    // Find the type-card row (first container with .type-card children)
+    var firstCard = document.querySelector('.type-card');
+    if (!firstCard) return;
+    var container = firstCard.parentNode;
+    if (!container) return;
+    var data = await apiFetch(AdminPath + 'api/plugins');
+    var plugins = data.plugins || [];
+    plugins.forEach(function(p) {
+      if (p.error) return;
+      if (!p.capabilities || !p.capabilities.page_types) return;
+      if (p.capabilities.page_types.length === 0) return;
+      p.capabilities.page_types.forEach(function(pt) {
+        var card = document.createElement('div');
+        card.className = 'type-card';
+        card.dataset.type = 'plugin:' + p.id + ':' + pt.id;
+        card.onclick = function() { selectPageType(this.dataset.type); };
+        card.innerHTML = '<div style="font-size:1.5rem;margin-bottom:0.25rem">🧩</div>' +
+          '<div style="font-size:0.8125rem;font-weight:600">' + esc(pt.label) + '</div>';
+        container.appendChild(card);
+      });
     });
-  });
+  } catch(e) {
+    console.error('plugins: loadPluginPageTypes error:', e);
+  }
 }
 
 async function invokePluginEditorButton(pluginId, buttonId) {
