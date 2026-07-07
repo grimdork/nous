@@ -773,10 +773,11 @@ async function invokePluginEditorButton(pluginId, buttonId) {
     html = res.result;
   }
   if (!html) return;
-  var range = editor.getSelection(true);
-  if (range) {
-    editor.clipboard.dangerouslyPasteHTML(range.index, html, 'api');
-  } else {
-    editor.clipboard.dangerouslyPasteHTML(0, html, 'api');
-  }
+  var root = editor.root;
+  var idx = sel ? sel.index : 0;
+  var len = sel ? sel.length : 0;
+  var before = root.innerHTML.substring(0, idx);
+  var after = root.innerHTML.substring(idx + len);
+  root.innerHTML = before + html + after;
+  editor.setSelection(idx + html.length, 0);
 }
