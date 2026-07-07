@@ -65,6 +65,7 @@ type PluginMeta struct {
 	Version      string       `json:"version"`
 	Description  string       `json:"description"`
 	Capabilities Capabilities `json:"capabilities"`
+	Error        string       `json:"error,omitempty"`
 }
 
 type PluginInstance struct {
@@ -116,6 +117,7 @@ func (e *Engine) LoadAll() error {
 		return fmt.Errorf("reading plugin dir: %w", err)
 	}
 
+	var errs []string
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
@@ -125,10 +127,26 @@ func (e *Engine) LoadAll() error {
 		}
 		id := strings.TrimSuffix(entry.Name(), ".tengo")
 		if err := e.Load(id); err != nil {
-			return fmt.Errorf("loading plugin %s: %w", id, err)
+			e.registerFailed(id, err.Error())
+			errs = append(errs, fmt.Sprintf("%s: %s", id, err))
 		}
 	}
+	if len(errs) > 0 {
+		return fmt.Errorf("plugin load errors: %s", strings.Join(errs, "; "))
+	}
 	return nil
+}
+
+func (e *Engine) registerFailed(id, errMsg string) {
+	e.mu.Lock()
+	e.plugins[id] = &PluginInstance{
+		Meta: PluginMeta{
+			ID:    id,
+			Name:  id,
+			Error: errMsg,
+		},
+	}
+	e.mu.Unlock()
 }
 
 func (e *Engine) Load(id string) error {
@@ -373,6 +391,12 @@ func (e *Engine) Invoke(pluginID string, args map[string]interface{}) (interface
 	if p == nil {
 		return nil, fmt.Errorf("plugin not found: %s", pluginID)
 	}
+	if p.Meta.Error != "" {
+		return nil, fmt.Errorf("plugin %s has error: %s", pluginID, p.Meta.Error)
+	}
+	if p.Compiled == nil {
+		return nil, fmt.Errorf("plugin %s not compiled", pluginID)
+	}
 
 	compiled := p.Compiled.Clone()
 	if err := compiled.Set("action", "invoke"); err != nil {
@@ -400,6 +424,9 @@ func (e *Engine) HasCapabilityByFilter(stage string) bool {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	for _, p := range e.plugins {
+		if p.Meta.Error != "" {
+			continue
+		}
 		for _, f := range p.Meta.Capabilities.Filters {
 			if f.Stage == stage {
 				return true
@@ -413,6 +440,9 @@ func (e *Engine) HasTriggerByEvent(event string) bool {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	for _, p := range e.plugins {
+		if p.Meta.Error != "" {
+			continue
+		}
 		for _, t := range p.Meta.Capabilities.Triggers {
 			if t.Event == event {
 				return true

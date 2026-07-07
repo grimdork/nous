@@ -133,6 +133,15 @@ func TestInvokeUnknownPlugin(t *testing.T) {
 	}
 }
 
+func TestInvokeFailedPlugin(t *testing.T) {
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	e.registerFailed("broken", "compile error: unresolved reference 'x'")
+	_, err := e.Invoke("broken", nil)
+	if err == nil {
+		t.Fatal("expected error for failed plugin")
+	}
+}
+
 func TestInvokeNoResult(t *testing.T) {
 	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
 	if err := e.RegisterPlugin("silent", []byte(`
@@ -451,6 +460,35 @@ func TestLoadAllFromDisk(t *testing.T) {
 	}
 	if len(e.plugins) != 2 {
 		t.Fatalf("expected 2 plugins, got %d", len(e.plugins))
+	}
+}
+
+func TestLoadAllContinuesOnError(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "bad.tengo"), []byte(`plugin_name := unclosed`), 0644)
+	os.WriteFile(filepath.Join(dir, "good.tengo"), []byte(`plugin_name := "Good"`), 0644)
+
+	e := &Engine{
+		plugins: make(map[string]*PluginInstance),
+		dir:     dir,
+		mods:    tengo.NewModuleMap(),
+	}
+
+	err := e.LoadAll()
+	if err == nil {
+		t.Fatal("expected aggregate error")
+	}
+	if len(e.plugins) != 2 {
+		t.Fatalf("expected 2 plugins (1 good + 1 failed), got %d", len(e.plugins))
+	}
+	if e.plugins["good"].Meta.Error != "" {
+		t.Fatalf("good plugin should have no error, got: %s", e.plugins["good"].Meta.Error)
+	}
+	if e.plugins["good"].Meta.Name != "Good" {
+		t.Fatalf("expected name 'Good', got %s", e.plugins["good"].Meta.Name)
+	}
+	if e.plugins["bad"].Meta.Error == "" {
+		t.Fatal("bad plugin should have error message")
 	}
 }
 

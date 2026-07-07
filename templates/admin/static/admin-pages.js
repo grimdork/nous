@@ -686,6 +686,7 @@ async function loadPluginEditorButtons() {
   if (!container) return;
   var added = false;
   plugins.forEach(function(p) {
+    if (p.error) return;
     if (!p.capabilities || !p.capabilities.editor_buttons) return;
     if (p.capabilities.editor_buttons.length === 0) return;
     var span = document.createElement('span');
@@ -716,6 +717,7 @@ async function loadPluginPageTypes() {
   var plugins = data.plugins || [];
   var added = false;
   plugins.forEach(function(p) {
+    if (p.error) return;
     if (!p.capabilities || !p.capabilities.page_types) return;
     if (p.capabilities.page_types.length === 0) return;
     p.capabilities.page_types.forEach(function(pt) {

@@ -13,6 +13,7 @@ async function renderPlugins(container) {
   // Collect admin tools across all plugins
   var adminTools = [];
   plugins.forEach(function(p) {
+    if (p.error) return;
     if (p.capabilities && p.capabilities.admin_tools) {
       p.capabilities.admin_tools.forEach(function(t) {
         adminTools.push({ plugin: p, tool: t });
@@ -33,6 +34,13 @@ async function renderPlugins(container) {
   // List all plugins with their capabilities
   html += '<div class="card"><h3 style="margin-top:0">Installed Plugins</h3>';
   plugins.forEach(function(p) {
+    if (p.error) {
+      html += '<div style="padding:0.75rem 0;border-bottom:1px solid var(--color-border)">' +
+        '<strong>' + esc(p.name || p.id) + '</strong> ' +
+        '<span style="color:var(--color-danger, #d32f2f);font-size:0.8rem">load error</span>' +
+        '<br><span style="font-size:0.8rem;color:var(--color-danger, #d32f2f)">' + esc(p.error) + '</span></div>';
+      return;
+    }
     html += '<div style="padding:0.75rem 0;border-bottom:1px solid var(--color-border)">' +
       '<strong>' + esc(p.name || p.id) + '</strong> v' + esc(p.version || '0.0.0');
     if (p.description) {

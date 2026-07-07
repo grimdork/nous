@@ -31,7 +31,14 @@ func Serve(cfg *config.Config, db *database.DB) error {
 		return err
 	}
 	if err := pe.LoadAll(); err != nil {
-		fx.Flogln(os.Stderr, "plugin load error: {}", err)
+		fx.Flogln(os.Stderr, "plugin load errors: {}", err)
+	}
+	for _, p := range pe.List() {
+		if p.Meta.Error != "" {
+			fx.Flogln(os.Stderr, "plugin {} failed: {}", p.Meta.ID, p.Meta.Error)
+		} else {
+			fx.Flogln(os.Stderr, "plugin {} loaded (v{})", p.Meta.ID, p.Meta.Version)
+		}
 	}
 	h.SetPluginEngine(pe)
 
