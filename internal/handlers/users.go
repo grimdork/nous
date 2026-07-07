@@ -9,8 +9,7 @@ import (
 )
 
 func (h *Handler) handleUsers(w http.ResponseWriter, r *http.Request, idStr string, user *models.User) {
-	if user.Role != "admin" {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Admin access required"})
+	if !requireAdmin(w, user) {
 		return
 	}
 
@@ -47,7 +46,7 @@ func (h *Handler) handleUsers(w http.ResponseWriter, r *http.Request, idStr stri
 			return
 		}
 		if body.Role == "" {
-			body.Role = "user"
+			body.Role = "contributor"
 		}
 		hash, err := bcrypt.GenerateFromPassword([]byte(body.Password), bcrypt.DefaultCost)
 		if err != nil {
@@ -59,6 +58,8 @@ func (h *Handler) handleUsers(w http.ResponseWriter, r *http.Request, idStr stri
 			serverError(w, err)
 			return
 		}
+		siteID := h.getSiteID(r)
+		h.ensureUserSetup(siteID, created)
 		writeJSON(w, http.StatusCreated, map[string]any{"user": created})
 
 	case "PUT":

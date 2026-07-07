@@ -71,7 +71,7 @@ func main() {
 		}
 		email := parts[0]
 		password := parts[1]
-		role := "admin"
+		role := "contributor"
 		if len(parts) > 2 {
 			role = parts[2]
 		}

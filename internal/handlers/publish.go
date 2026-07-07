@@ -9,7 +9,7 @@ import (
 )
 
 func (h *Handler) handlePublish(w http.ResponseWriter, r *http.Request, user *models.User) {
-	if !requireAdmin(w, user) {
+	if !requireEditor(w, user) {
 		return
 	}
 	if r.Method != "POST" {

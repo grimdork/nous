@@ -8,7 +8,7 @@ import (
 )
 
 func (h *Handler) handleGalleries(w http.ResponseWriter, r *http.Request, idStr string, user *models.User) {
-	if !requireAdmin(w, user) {
+	if !requireEditor(w, user) {
 		return
 	}
 	siteID := h.getSiteID(r)
@@ -112,7 +112,7 @@ func (h *Handler) handleGalleries(w http.ResponseWriter, r *http.Request, idStr 
 }
 
 func (h *Handler) handleGalleryMedia(w http.ResponseWriter, r *http.Request, idStr string, user *models.User) {
-	if !requireAdmin(w, user) {
+	if !requireEditor(w, user) {
 		return
 	}
 	siteID := h.getSiteID(r)

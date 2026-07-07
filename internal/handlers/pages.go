@@ -11,9 +11,6 @@ import (
 )
 
 func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr string, user *models.User) {
-	if !requireAdmin(w, user) {
-		return
-	}
 	siteID := h.getSiteID(r)
 
 	switch r.Method {
@@ -23,6 +20,10 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 			page, err := h.db.GetPage(id)
 			if err != nil {
 				notFound(w, "Page")
+				return
+			}
+			if !user.IsEditor() && page.Type == "page" {
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": "Editor access required"})
 				return
 			}
 			cats, _ := h.db.GetPageCategories(id)
@@ -49,6 +50,19 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 			serverError(w, err)
 			return
 		}
+		if !user.IsEditor() {
+			var filtered []models.Page
+			for _, p := range pages {
+				if p.Type == "page" {
+					continue
+				}
+				if user.IsContributor() && p.AuthorID != user.ID {
+					continue
+				}
+				filtered = append(filtered, p)
+			}
+			pages = filtered
+		}
 		pageIDs := make([]int64, len(pages))
 		for i := range pages {
 			pageIDs[i] = pages[i].ID
@@ -72,15 +86,36 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 		body.Page.SiteID = siteID
 		body.Page.AuthorID = user.ID
 
-		if body.Page.Type == "popup" || body.Page.Type == "download" {
-			body.Page.Type = "page"
+		if body.Page.Type == "post" {
+			if user.IsContributor() {
+				body.Page.Status = "draft"
+			}
+		} else if body.Page.Type == "page" {
+			if !requireEditor(w, user) {
+				return
+			}
+			body.Page.AttributionProfileID = nil
+		} else {
+			if body.Page.Type == "popup" || body.Page.Type == "download" {
+				body.Page.Type = "page"
+			}
+			if !requireEditor(w, user) {
+				return
+			}
 		}
+
 		if body.Page.Type == "blog" {
 			if err := checkBlogUniqueness(h, siteID, 0); err != nil {
 				writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 				return
 			}
 		}
+
+		if body.Page.AttributionProfileID != nil && !user.IsEditor() {
+			body.Page.AttributionProfileID = nil
+		}
+
+		h.ensureUserSetup(siteID, user)
 
 		created, err := h.db.CreatePage(&body.Page)
 		if err != nil {
@@ -129,6 +164,27 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 		body.Page.ID = id
 		body.Page.SiteID = siteID
 
+		existing, err := h.db.GetPage(id)
+		if err != nil {
+			notFound(w, "Page")
+			return
+		}
+
+		if existing.Type == "page" && !user.IsEditor() {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Editor access required"})
+			return
+		}
+
+		if existing.Type == "post" && !user.IsEditor() && existing.AuthorID != user.ID {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "You can only edit your own posts"})
+			return
+		}
+
+		if user.IsContributor() && existing.Status == "published" {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Cannot edit published posts"})
+			return
+		}
+
 		if body.Page.Type == "popup" || body.Page.Type == "download" {
 			body.Page.Type = "page"
 		}
@@ -138,6 +194,13 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 				return
 			}
 		}
+
+		if !user.IsEditor() {
+			body.Page.AuthorID = existing.AuthorID
+			body.Page.AttributionProfileID = existing.AttributionProfileID
+		}
+
+		h.ensureUserSetup(siteID, user)
 
 		if err := h.db.UpdatePage(&body.Page); err != nil {
 			serverError(w, err)
@@ -184,6 +247,18 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 			notFound(w, "Page")
 			return
 		}
+		if page.Type == "page" && !user.IsEditor() {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Editor access required"})
+			return
+		}
+		if page.Type == "post" && !user.CanPublish() {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "You cannot publish posts"})
+			return
+		}
+		if page.Type == "post" && user.IsAuthor() && page.AuthorID != user.ID {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "You can only publish your own posts"})
+			return
+		}
 		page.Status = patchBody.Status
 		if err := h.db.UpdatePage(page); err != nil {
 			serverError(w, err)
@@ -206,6 +281,19 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 			notFound(w, "Page")
 			return
 		}
+		if page.Type == "page" && !user.IsEditor() {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Editor access required"})
+			return
+		}
+		if page.Type == "post" && !user.IsEditor() && page.AuthorID != user.ID {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "You can only delete your own posts"})
+			return
+		}
+		if page.Type == "post" && user.IsContributor() {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Contributors cannot delete posts"})
+			return
+		}
+
 		siteID := page.SiteID
 		if err := h.db.DeletePage(id); err != nil {
 			serverError(w, err)
@@ -223,6 +311,21 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 
 	default:
 		methodNotAllowed(w)
+	}
+}
+
+func (h *Handler) ensureUserSetup(siteID int64, user *models.User) {
+	if _, err := h.db.EnsurePersonalProfile(siteID, user.ID, user.DisplayName); err != nil {
+		fx.Flogln(os.Stderr, "Error ensuring personal profile for user {}: {}", user.ID, err)
+	}
+	if user.IsContributor() {
+		folderName := fmt.Sprintf("%s's Uploads", user.DisplayName)
+		if folderName == "''s Uploads" {
+			folderName = fmt.Sprintf("User %d's Uploads", user.ID)
+		}
+		if _, err := h.db.EnsureContributorFolder(siteID, user.ID, folderName); err != nil {
+			fx.Flogln(os.Stderr, "Error ensuring contributor folder for user {}: {}", user.ID, err)
+		}
 	}
 }
 

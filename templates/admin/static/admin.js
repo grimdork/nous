@@ -14,9 +14,15 @@ document.addEventListener('DOMContentLoaded', async function() {
     return;
   }
   currentUser = me;
+  currentUser.canPublish = me.can_publish !== false;
+  currentUser.isEditor = me.is_editor === true;
   document.getElementById('user-display').textContent = me.display_name || me.email;
-  if (me.role === 'admin') {
+  if (me.role === 'administrator' || me.role === 'admin') {
     document.getElementById('nav-users').style.display = '';
+  }
+  if (me.is_editor) {
+    var ptab = document.querySelector('[data-view="profiles"]');
+    if (ptab) ptab.style.display = '';
   }
 
   await loadSites();
@@ -112,6 +118,7 @@ async function navigateTo(view) {
     case 'galleries': navigateTo('media'); break;
     case 'settings': renderSettings(container); break;
     case 'sites': renderSites(container); break;
+    case 'profiles': renderProfiles(container); break;
     case 'users': renderUsers(container); break;
     default: container.innerHTML = '<h2>Not found</h2>';
   }

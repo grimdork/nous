@@ -149,6 +149,18 @@ func (p *Publisher) PublishPage(page *models.Page) error {
 		authorName = author.Email
 	}
 
+	if settings != nil {
+		if blogAttr, ok := settings["blog_attribution"]; ok && blogAttr == "generic" {
+			authorName = ""
+		}
+	}
+	if authorName != "" && page.AttributionProfileID != nil {
+		profile, pErr := p.db.GetProfile(*page.AttributionProfileID)
+		if pErr == nil && profile.Name != "" {
+			authorName = profile.Name
+		}
+	}
+
 	var navData []NavbarWithItems
 	if page.ShowNavbar {
 		navData = p.loadNavbars(siteID, page.Type)

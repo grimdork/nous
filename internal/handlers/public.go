@@ -176,10 +176,22 @@ func (h *Handler) handlePosts(w http.ResponseWriter, r *http.Request, siteID int
 		w.Write([]byte(`<p>No posts found for this filter.</p>`))
 		return
 	}
+	settings, _ := h.db.GetAllSettings(siteID)
+	blogAttr := settings["blog_attribution"]
+	if blogAttr == "" {
+		blogAttr = "personal"
+	}
+
 	for _, p := range pages {
 		pubDate := ""
 		if p.PublishedAt != nil {
 			pubDate = p.PublishedAt.Format("Jan 2, 2006")
+		}
+		if blogAttr == "personal" && p.AttributionProfileID != nil {
+			profile, err := h.db.GetProfile(*p.AttributionProfileID)
+			if err == nil && profile.Name != "" {
+				pubDate += " &mdash; " + profile.Name
+			}
 		}
 		link := fmt.Sprintf("/%s/", p.Slug)
 		excerpt := truncate(p.Content, 200)

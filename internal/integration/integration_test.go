@@ -43,7 +43,7 @@ func newIntegrationFixture(t *testing.T) *integrationFixture {
 
 	mdb.RunMigrations()
 
-	user, err := mdb.CreateUser("admin@test.com", "$2a$10$dummyhash", "Admin", "admin")
+	user, err := mdb.CreateUser("admin@test.com", "$2a$10$dummyhash", "Admin", "administrator")
 	if err != nil {
 		t.Fatal(err)
 	}

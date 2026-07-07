@@ -53,6 +53,10 @@ async function renderSettingsGeneral(container) {
   var blogRecentCount = settings.blog_recent_count || '5';
   var blogCategories = settings.blog_show_categories === 'true';
   var blogArchive = settings.blog_show_archive === 'true';
+  var blogAttr = settings.blog_attribution || 'personal';
+  var mediaQuota = settings.media_quota || '524288000';
+  var restrictedMaxUpload = settings.restricted_max_upload_size || '10485760';
+  var restrictedAllowed = settings.restricted_allowed_types || '';
   var siteFooter = settings.site_footer || '';
   var footerTypes = (settings.footer_page_types || '').split(',').filter(Boolean);
 
@@ -77,6 +81,14 @@ async function renderSettingsGeneral(container) {
     '<div class="form-group"><label>Recent post count</label><input id="set-blog-recent-count" class="pure-input-1" style="max-width:100px" value="' + esc(blogRecentCount) + '"></div>' +
     '<div class="form-group"><label class="checkbox-label"><input type="checkbox" id="set-blog-categories"' + (blogCategories ? ' checked' : '') + '> Show categories in sidebar</label></div>' +
     '<div class="form-group"><label class="checkbox-label"><input type="checkbox" id="set-blog-archive"' + (blogArchive ? ' checked' : '') + '> Show archive in sidebar</label></div>' +
+    '<div class="form-group"><label>Post Attribution</label><br>' +
+    '<label style="margin-right:1rem;font-size:0.875rem"><input type="radio" name="blog-attribution" value="personal"' + (blogAttr === 'personal' ? ' checked' : '') + '> Personal blog (show author)</label>' +
+    '<label style="font-size:0.875rem"><input type="radio" name="blog-attribution" value="generic"' + (blogAttr === 'generic' ? ' checked' : '') + '> Generic site post (no byline)</label></div>' +
+
+    '<h3>Media</h3>' +
+    '<div class="form-group"><label>Upload quota for authors/contributors (bytes)</label><input id="set-media-quota" class="pure-input-1" style="max-width:200px" value="' + esc(mediaQuota) + '"></div>' +
+    '<div class="form-group"><label>Restricted max upload size (bytes)</label><input id="set-restricted-max" class="pure-input-1" style="max-width:200px" value="' + esc(restrictedMaxUpload) + '"></div>' +
+    '<div class="form-group"><label>Restricted allowed MIME types (comma-separated)</label><textarea id="set-restricted-types" class="pure-input-1" rows="3">' + esc(restrictedAllowed) + '</textarea></div>' +
 
     '<h3>Footer</h3>' +
     '<div class="form-group"><label>Custom footer HTML</label><textarea id="set-site-footer" class="pure-input-1" rows="3">' + esc(siteFooter) + '</textarea></div>' +
@@ -282,6 +294,10 @@ async function saveSettings() {
     blog_recent_count: document.getElementById('set-blog-recent-count').value || '5',
     blog_show_categories: document.getElementById('set-blog-categories').checked ? 'true' : 'false',
     blog_show_archive: document.getElementById('set-blog-archive').checked ? 'true' : 'false',
+    blog_attribution: (document.querySelector('input[name="blog-attribution"]:checked') || {}).value || 'personal',
+    media_quota: document.getElementById('set-media-quota').value || '524288000',
+    restricted_max_upload_size: document.getElementById('set-restricted-max').value || '10485760',
+    restricted_allowed_types: document.getElementById('set-restricted-types').value || '',
     site_footer: document.getElementById('set-site-footer').value,
     footer_page_types: (function() {
       var checks = document.querySelectorAll('.footer-type-checkbox:checked');

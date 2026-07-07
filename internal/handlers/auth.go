@@ -18,6 +18,8 @@ type loginResponse struct {
 	UserID      int64  `json:"user_id"`
 	DisplayName string `json:"display_name"`
 	Role        string `json:"role"`
+	CanPublish  bool   `json:"can_publish"`
+	IsEditor    bool   `json:"is_editor"`
 	Error       string `json:"error,omitempty"`
 }
 
@@ -66,6 +68,8 @@ func (h *authHandler) login(w http.ResponseWriter, r *http.Request) {
 		UserID:      user.ID,
 		DisplayName: user.DisplayName,
 		Role:        user.Role,
+		CanPublish:  user.CanPublish(),
+		IsEditor:    user.IsEditor(),
 	})
 }
 
@@ -110,5 +114,7 @@ func (h *authHandler) me(w http.ResponseWriter, r *http.Request) {
 		"email":        user.Email,
 		"display_name": user.DisplayName,
 		"role":         user.Role,
+		"can_publish":  user.CanPublish(),
+		"is_editor":    user.IsEditor(),
 	})
 }

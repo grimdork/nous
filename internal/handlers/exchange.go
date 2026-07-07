@@ -14,7 +14,7 @@ import (
 )
 
 func (h *Handler) handleExport(w http.ResponseWriter, r *http.Request, user *models.User) {
-	if !requireAdmin(w, user) {
+	if !requireEditor(w, user) {
 		return
 	}
 	if r.Method != "POST" {
@@ -33,7 +33,7 @@ func (h *Handler) handleExport(w http.ResponseWriter, r *http.Request, user *mod
 }
 
 func (h *Handler) handleImport(w http.ResponseWriter, r *http.Request, user *models.User) {
-	if !requireAdmin(w, user) {
+	if !requireEditor(w, user) {
 		return
 	}
 	if r.Method != "POST" {

@@ -7,7 +7,7 @@ import (
 )
 
 func (h *Handler) handleAPIKeys(w http.ResponseWriter, r *http.Request, idStr string, user *models.User) {
-	if !requireAdmin(w, user) {
+	if !requireEditor(w, user) {
 		return
 	}
 

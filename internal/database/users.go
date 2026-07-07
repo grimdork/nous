@@ -100,3 +100,39 @@ func (db *DB) DeleteUser(id int64) error {
 	}
 	return nil
 }
+
+func (db *DB) EnsurePersonalProfile(siteID, userID int64, displayName string) (*models.AttributionProfile, error) {
+	slug := fmt.Sprintf("profile-%d", userID)
+	existing, err := db.ListProfiles(siteID)
+	if err == nil {
+		for _, p := range existing {
+			if p.Slug == slug {
+				return &p, nil
+			}
+		}
+	}
+
+	p, err := db.CreateProfile(siteID, displayName, slug, "personal")
+	if err != nil {
+		return nil, err
+	}
+
+	if err := db.SetProfileMembers(p.ID, []int64{userID}); err != nil {
+		return nil, err
+	}
+
+	return p, nil
+}
+
+func (db *DB) EnsureContributorFolder(siteID, userID int64, folderName string) (*models.MediaFolder, error) {
+	folders, err := db.ListMediaFolders(siteID)
+	if err == nil {
+		for _, f := range folders {
+			if f.Name == folderName {
+				return &f, nil
+			}
+		}
+	}
+
+	return db.CreateMediaFolder(siteID, folderName, nil)
+}

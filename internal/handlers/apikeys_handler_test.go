@@ -78,14 +78,14 @@ func TestAPIKeyDelete(t *testing.T) {
 	}
 }
 
-func TestAPIKeyNonAdmin(t *testing.T) {
+func TestAPIKeyNonEditor(t *testing.T) {
 	f := newTestFixture(t)
-	editor, err := f.db.CreateUser("editor@test.com", "hash", "Editor", "editor")
+	author, err := f.db.CreateUser("author@test.com", "hash", "Author", "author")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	sess, err := f.sessions.Create(editor.ID, "127.0.0.1")
+	sess, err := f.sessions.Create(author.ID, "127.0.0.1")
 	if err != nil {
 		t.Fatal(err)
 	}

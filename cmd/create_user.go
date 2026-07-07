@@ -30,9 +30,20 @@ func CreateUser(email, password, role, dsn string) error {
 		return fmt.Errorf("creating user: %w", err)
 	}
 
-	_, err = db.EnsureDefaultSite("My Site", user.ID)
+	site, err := db.EnsureDefaultSite("My Site", user.ID)
 	if err != nil {
 		return fmt.Errorf("ensuring default site: %w", err)
+	}
+
+	if _, err := db.EnsurePersonalProfile(site.ID, user.ID, email); err != nil {
+		fx.Flogln(os.Stderr, "Warning: could not create personal profile: {}", err)
+	}
+
+	if role == "contributor" {
+		folderName := email + "'s Uploads"
+		if _, err := db.EnsureContributorFolder(site.ID, user.ID, folderName); err != nil {
+			fx.Flogln(os.Stderr, "Warning: could not create contributor folder: {}", err)
+		}
 	}
 
 	fx.Fprintln(os.Stderr, "User created: {} (id={}, role={})", user.Email, user.ID, user.Role)

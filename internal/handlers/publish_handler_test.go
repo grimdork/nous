@@ -15,12 +15,12 @@ func TestPublishMethodNotAllowed(t *testing.T) {
 	}
 }
 
-func TestPublishNonAdmin(t *testing.T) {
+func TestPublishNonEditor(t *testing.T) {
 	f := newTestFixture(t)
 	token := f.login(t)
 
-	// Change user role to non-admin
-	f.db.UpdateUserRole(f.userID, "editor")
+	// Change user role to contributor (cannot publish)
+	f.db.UpdateUserRole(f.userID, "contributor")
 
 	w := f.request(t, "POST", "/_admin/api/publish", "", token)
 	if w.Code != http.StatusForbidden {

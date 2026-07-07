@@ -8,7 +8,7 @@ import (
 )
 
 func (h *Handler) handleCategories(w http.ResponseWriter, r *http.Request, idStr string, user *models.User) {
-	if !requireAdmin(w, user) {
+	if !requireEditor(w, user) {
 		return
 	}
 	siteID := h.getSiteID(r)

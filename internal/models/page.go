@@ -11,8 +11,9 @@ type Page struct {
 	Content         string     `json:"content"`
 	FeaturedMediaID *int64     `json:"featured_media_id"`
 	AuthorID        int64      `json:"author_id"`
-	Status          string     `json:"status"`
-	Template        string     `json:"template"`
+	Status                  string     `json:"status"`
+	Template                string     `json:"template"`
+	AttributionProfileID    *int64     `json:"attribution_profile_id"`
 	ShowNavbar      bool       `json:"show_navbar"`
 	SidebarMode     string     `json:"sidebar_mode"`
 	GalleryID       *int64     `json:"gallery_id"`

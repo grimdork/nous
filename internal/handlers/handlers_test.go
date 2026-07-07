@@ -44,7 +44,7 @@ func newTestFixture(t *testing.T) *testFixture {
 	if err != nil {
 		t.Fatalf("generating hash: %s", err)
 	}
-	user, err := db.CreateUser("admin@test.com", string(hash), "Admin", "admin")
+	user, err := db.CreateUser("admin@test.com", string(hash), "Admin", "administrator")
 	if err != nil {
 		t.Fatalf("creating user: %s", err)
 	}

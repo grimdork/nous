@@ -10,7 +10,7 @@ func TestCreateUser(t *testing.T) {
 	f := newTestFixture(t)
 	token := f.login(t)
 
-	body := `{"email":"newuser@test.com","password":"testpass","role":"user"}`
+	body := `{"email":"newuser@test.com","password":"testpass","role":"contributor"}`
 	w := f.request(t, "POST", "/_admin/api/users", body, token)
 	if w.Code != http.StatusCreated && w.Code != http.StatusOK {
 		t.Fatalf("expected 201/200, got %d: %s", w.Code, w.Body.String())
@@ -53,7 +53,7 @@ func TestUpdateUser(t *testing.T) {
 	f := newTestFixture(t)
 	token := f.login(t)
 
-	body := `{"email":"updated@test.com","display_name":"Updated","role":"admin"}`
+	body := `{"email":"updated@test.com","display_name":"Updated","role":"administrator"}`
 	w := f.request(t, "PUT", "/_admin/api/users/"+itos(f.userID), body, token)
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())

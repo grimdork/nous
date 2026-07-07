@@ -69,14 +69,24 @@ func (h *Handler) serveAdminAPI(w http.ResponseWriter, r *http.Request) {
 		h.handleAPIKeys(w, r, idStr, user)
 	case "users":
 		h.handleUsers(w, r, idStr, user)
+	case "profiles":
+		h.handleProfiles(w, r, idStr, user)
 	default:
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Unknown resource: " + resource})
 	}
 }
 
 func requireAdmin(w http.ResponseWriter, user *models.User) bool {
-	if user.Role != "admin" {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Admin access required"})
+	if !user.IsAdministrator() {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Administrator access required"})
+		return false
+	}
+	return true
+}
+
+func requireEditor(w http.ResponseWriter, user *models.User) bool {
+	if !user.IsEditor() {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Editor access required"})
 		return false
 	}
 	return true

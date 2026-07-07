@@ -442,6 +442,34 @@ function showPostForm(id, page) {
   var isEdit = id > 0;
   var title = isEdit ? 'Edit Post: ' + esc(page.title || '') : 'New Post';
 
+  var extraFields = '';
+
+  if (currentUser.isEditor) {
+    extraFields += '<div class="form-group"><label>Author</label><select id="page-author" class="pure-input-1" style="max-width:300px"><option value="">Loading...</option></select></div>';
+    apiFetch(AdminPath + 'api/users').then(function(usersData) {
+      var users = usersData.users || [];
+      var sel = document.getElementById('page-author');
+      if (!sel) return;
+      sel.innerHTML = '<option value="' + (page.author_id || currentUser.id) + '">Current</option>';
+      users.forEach(function(u) {
+        var seld = u.id === page.author_id ? ' selected' : '';
+        sel.innerHTML += '<option value="' + u.id + '"' + seld + '>' + esc(u.display_name || u.email) + '</option>';
+      });
+    });
+  }
+
+  extraFields += '<div class="form-group"><label>Attribution Profile</label><select id="page-profile" class="pure-input-1" style="max-width:300px"><option value="">Site default</option></select></div>';
+  var profileUrl = currentUser.isEditor ? AdminPath + 'api/profiles' : AdminPath + 'api/profiles';
+  apiFetch(profileUrl).then(function(profData) {
+    var profiles = profData.profiles || [];
+    var sel = document.getElementById('page-profile');
+    if (!sel) return;
+    profiles.forEach(function(p) {
+      var seld = page.attribution_profile_id == p.id ? ' selected' : '';
+      sel.innerHTML += '<option value="' + p.id + '"' + seld + '>' + esc(p.name) + ' (' + esc(p.type) + ')' + '</option>';
+    });
+  });
+
   var html = '<input type="hidden" id="page-id" value="' + id + '">' +
     '<input type="hidden" id="page-type" value="post">' +
     '<div class="form-group"><label>Title</label><input id="page-title" class="pure-input-1" value="' + esc(page.title || '') + '"></div>' +
@@ -450,10 +478,13 @@ function showPostForm(id, page) {
     '<div id="editor-container" style="min-height:300px;border:1px solid #ddd;border-radius:4px">' + (page.content || '') + '</div></div>' +
     '<div class="form-group"><label>Category</label><select id="page-category" class="pure-input-1" style="max-width:300px"><option value="">Loading...</option></select></div>' +
     '<div class="form-group"><label>Tags</label><div id="page-tags-container">Loading...</div></div>' +
+    extraFields +
     '<div style="display:flex;gap:0.5rem">' +
-    '<button class="pure-button" onclick="savePost(' + id + ', false)">Save Draft</button>' +
-    '<button class="pure-button pure-button-primary" onclick="savePost(' + id + ', true)">Save &amp; Publish</button>' +
-    '<button class="pure-button" onclick="closeModal();navigateTo(\'posts\')">Cancel</button>';
+    '<button class="pure-button" onclick="savePost(' + id + ', false)">Save Draft</button>';
+  if (currentUser.canPublish) {
+    html += '<button class="pure-button pure-button-primary" onclick="savePost(' + id + ', true)">Save &amp; Publish</button>';
+  }
+  html += '<button class="pure-button" onclick="closeModal();navigateTo(\'posts\')">Cancel</button>';
   if (isEdit) {
     html += '<button class="pure-button btn-danger" onclick="deletePost(' + id + ')">Delete</button>';
   }
@@ -521,6 +552,16 @@ async function savePost(id, publish) {
     status: publish ? 'published' : 'draft',
     show_navbar: false,
   };
+
+  var authorSel = document.getElementById('page-author');
+  if (authorSel && authorSel.value) {
+    body.author_id = parseInt(authorSel.value);
+  }
+
+  var profSel = document.getElementById('page-profile');
+  if (profSel && profSel.value) {
+    body.attribution_profile_id = parseInt(profSel.value);
+  }
 
   if (window.currentQuillEditor) {
     body.content = window.currentQuillEditor.root.innerHTML;

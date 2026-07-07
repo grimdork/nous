@@ -24,10 +24,14 @@ async function renderMediaFiles(container) {
   var allMedia = data.media || [];
   var folders = data.folders || [];
 
-  var html = '<div class="view-header"><h2>Media</h2>' +
-    '<button class="pure-button" onclick="createMediaFolder()">New Folder</button>' +
-    '<button class="pure-button" onclick="regenerateThumbnails()">Regenerate Thumbnails</button>' +
-    '</div>';
+  var html = '<div class="view-header"><h2>Media</h2>';
+  if (currentUser.isEditor) {
+    html += '<button class="pure-button" onclick="createMediaFolder()">New Folder</button>';
+  }
+  if (currentUser.role === 'administrator') {
+    html += '<button class="pure-button" onclick="regenerateThumbnails()">Regenerate Thumbnails</button>';
+  }
+  html += '</div>';
 
   html += '<div style="display:flex;gap:0;margin-bottom:1rem;border-bottom:2px solid var(--color-border)">' +
     '<button class="pure-button" style="border:none;border-radius:0;background:none;padding:0.5rem 1rem;cursor:pointer;color:var(--color-primary);border-bottom:2px solid var(--color-primary);font-weight:600;font-size:0.875rem" onclick="switchMediaTab(\'files\')">Files</button>' +
@@ -137,10 +141,17 @@ async function previewMedia(id) {
     '<label style="font-size:0.8125rem">Alt text</label>' +
     '<input id="media-alt" class="pure-input-1" value="' + esc(m.alt_text || '') + '">' +
     '</div>';
-  html += '<div class="wizard-actions" style="margin-top:0.75rem">' +
-    '<button class="pure-button pure-button-primary" onclick="saveMediaMeta(' + id + ')">Save</button> ' +
-    '<button class="pure-button" onclick="closeModal()">Cancel</button> ' +
-    '<button class="pure-button btn-danger" onclick="closeModal();deleteMedia(' + id + ')">Delete</button></div>';
+  var canEdit = currentUser.isEditor || (currentUser.role === 'author' && m.uploaded_by === currentUser.id);
+  var canDelete = currentUser.isEditor || (currentUser.role === 'author' && m.uploaded_by === currentUser.id);
+  html += '<div class="wizard-actions" style="margin-top:0.75rem">';
+  if (canEdit) {
+    html += '<button class="pure-button pure-button-primary" onclick="saveMediaMeta(' + id + ')">Save</button> ';
+  }
+  html += '<button class="pure-button" onclick="closeModal()">Cancel</button> ';
+  if (canDelete) {
+    html += '<button class="pure-button btn-danger" onclick="closeModal();deleteMedia(' + id + ')">Delete</button>';
+  }
+  html += '</div>';
 
   openModal('Media Details', html);
 }

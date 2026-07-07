@@ -7,16 +7,37 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/media"
 	"github.com/grimdork/nous/internal/models"
 )
 
+var restrictedMimeTypes = map[string]bool{
+	"image/jpeg":                                                                           true,
+	"image/png":                                                                            true,
+	"image/gif":                                                                            true,
+	"image/webp":                                                                           true,
+	"application/pdf":                                                                      true,
+	"text/markdown":                                                                        true,
+	"text/x-markdown":                                                                      true,
+	"application/msword":                                                                   true,
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.document":              true,
+	"application/vnd.ms-excel":                                                             true,
+	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":                    true,
+	"application/vnd.ms-powerpoint":                                                        true,
+	"application/vnd.openxmlformats-officedocument.presentationml.presentation":            true,
+	"application/vnd.oasis.opendocument.text":                                              true,
+	"application/vnd.oasis.opendocument.spreadsheet":                                       true,
+	"application/vnd.oasis.opendocument.presentation":                                      true,
+	"text/csv":                                                                             true,
+	"text/rtf":                                                                             true,
+	"application/rtf":                                                                      true,
+	"application/zip":                                                                      true,
+}
+
 func (h *Handler) handleMedia(w http.ResponseWriter, r *http.Request, idStr string, user *models.User) {
-	if !requireAdmin(w, user) {
-		return
-	}
 	siteID := h.getSiteID(r)
 
 	switch r.Method {
@@ -26,6 +47,10 @@ func (h *Handler) handleMedia(w http.ResponseWriter, r *http.Request, idStr stri
 			med, err := h.db.GetMedia(id)
 			if err != nil {
 				notFound(w, "Media")
+				return
+			}
+			if !user.IsEditor() && user.IsContributor() && med.UploadedBy != user.ID {
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": "Access denied"})
 				return
 			}
 			writeJSON(w, http.StatusOK, map[string]any{"media": med})
@@ -39,7 +64,23 @@ func (h *Handler) handleMedia(w http.ResponseWriter, r *http.Request, idStr stri
 				folderID = &v
 			}
 		}
-		items, err := h.db.ListMedia(siteID, folderID, offset, limit)
+		var items []models.Media
+		var err error
+		if user.IsContributor() {
+			folders, ferr := h.db.ListMediaFolders(siteID)
+			if ferr == nil {
+				for _, f := range folders {
+					if strings.Contains(f.Name, fmt.Sprintf("User %d", user.ID)) ||
+						strings.Contains(f.Name, user.DisplayName) {
+						folderID = &f.ID
+						break
+					}
+				}
+			}
+			items, err = h.db.ListMedia(siteID, folderID, offset, limit)
+		} else {
+			items, err = h.db.ListMedia(siteID, folderID, offset, limit)
+		}
 		if err != nil {
 			serverError(w, err)
 			return
@@ -48,6 +89,9 @@ func (h *Handler) handleMedia(w http.ResponseWriter, r *http.Request, idStr stri
 
 	case "POST":
 		if idStr == "regenerate" {
+			if !requireAdmin(w, user) {
+				return
+			}
 			h.regenerateThumbnails(w, r, siteID, user)
 			return
 		}
@@ -65,6 +109,19 @@ func (h *Handler) handleMedia(w http.ResponseWriter, r *http.Request, idStr stri
 		if !ok {
 			return
 		}
+		med, err := h.db.GetMedia(id)
+		if err != nil {
+			notFound(w, "Media")
+			return
+		}
+		if !user.IsEditor() && med.UploadedBy != user.ID {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "You can only replace your own files"})
+			return
+		}
+		if user.IsContributor() {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Contributors cannot replace files"})
+			return
+		}
 		h.uploadMedia(w, r, siteID, user, id, nil)
 		return
 
@@ -76,6 +133,14 @@ func (h *Handler) handleMedia(w http.ResponseWriter, r *http.Request, idStr stri
 		med, err := h.db.GetMedia(id)
 		if err != nil {
 			notFound(w, "Media")
+			return
+		}
+		if !user.IsEditor() && med.UploadedBy != user.ID {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "You can only edit your own files"})
+			return
+		}
+		if user.IsContributor() {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Contributors cannot edit files"})
 			return
 		}
 		var body struct {
@@ -111,6 +176,14 @@ func (h *Handler) handleMedia(w http.ResponseWriter, r *http.Request, idStr stri
 			notFound(w, "Media")
 			return
 		}
+		if !user.IsEditor() && med.UploadedBy != user.ID {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "You can only delete your own files"})
+			return
+		}
+		if user.IsContributor() {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Contributors cannot delete files"})
+			return
+		}
 		if err := h.db.DeleteMedia(id); err != nil {
 			serverError(w, err)
 			return
@@ -124,7 +197,7 @@ func (h *Handler) handleMedia(w http.ResponseWriter, r *http.Request, idStr stri
 }
 
 func (h *Handler) handleMediaFolders(w http.ResponseWriter, r *http.Request, idStr string, user *models.User) {
-	if !requireAdmin(w, user) {
+	if !requireEditor(w, user) {
 		return
 	}
 	siteID := h.getSiteID(r)
@@ -205,6 +278,74 @@ func (h *Handler) uploadMedia(w http.ResponseWriter, r *http.Request, siteID int
 	if len(files) == 0 {
 		badRequest(w, "No file provided")
 		return
+	}
+
+	if !user.IsEditor() {
+		settings, err := h.db.GetAllSettings(siteID)
+		if err == nil {
+			restrictedMax := int64(10 * 1024 * 1024)
+			if v := settings["restricted_max_upload_size"]; v != "" {
+				if parsed, err := strconv.ParseInt(v, 10, 64); err == nil && parsed > 0 {
+					restrictedMax = parsed
+				}
+			}
+			allowedTypes := restrictedMimeTypes
+			if v := settings["restricted_allowed_types"]; v != "" {
+				allowedTypes = make(map[string]bool)
+				for _, t := range strings.Split(v, ",") {
+					allowedTypes[strings.TrimSpace(t)] = true
+				}
+			}
+
+			for _, header := range files {
+				if header.Size > restrictedMax {
+					badRequest(w, fmt.Sprintf("File too large (max %d bytes)", restrictedMax))
+					return
+				}
+				mimeType := header.Header.Get("Content-Type")
+				if !allowedTypes[mimeType] {
+					badRequest(w, fmt.Sprintf("File type %s is not allowed", mimeType))
+					return
+				}
+			}
+		}
+
+		if !user.IsAdministrator() {
+			quota := int64(500 * 1024 * 1024)
+			if err == nil {
+				if v := settings["media_quota"]; v != "" {
+					if parsed, err := strconv.ParseInt(v, 10, 64); err == nil && parsed > 0 {
+						quota = parsed
+					}
+				}
+			}
+			usage, uerr := h.db.GetUserMediaUsage(siteID, user.ID)
+			if uerr == nil {
+				var totalSize int64
+				for _, header := range files {
+					totalSize += header.Size
+				}
+				if usage+totalSize > quota {
+					badRequest(w, fmt.Sprintf("Upload quota exceeded (%d/%d bytes)", usage+totalSize, quota))
+					return
+				}
+			}
+		}
+
+		if user.IsContributor() {
+			if folderID == nil {
+				folders, ferr := h.db.ListMediaFolders(siteID)
+				if ferr == nil {
+					for _, f := range folders {
+						if strings.Contains(f.Name, fmt.Sprintf("User %d", user.ID)) ||
+							strings.Contains(f.Name, user.DisplayName) {
+							folderID = &f.ID
+							break
+						}
+					}
+				}
+			}
+		}
 	}
 
 	mediaDir := filepath.Join(h.cfg.DataDir, "sites", fmt.Sprint(siteID), "media")
