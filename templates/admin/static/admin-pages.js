@@ -12,11 +12,11 @@
   function PluginOutput(domNode) { Embed.call(this, domNode); }
   PluginOutput.prototype = Object.create(Embed.prototype);
   PluginOutput.blotName = 'plugin-output';
-  PluginOutput.tagName = 'DIV';
+  PluginOutput.tagName = 'FIGURE';
   PluginOutput.className = 'ql-plugin-output';
   PluginOutput.scope = Embed.scope || 1;
   PluginOutput.create = function(value) {
-    var node = document.createElement('div');
+    var node = document.createElement('figure');
     node.className = 'ql-plugin-output';
     node.setAttribute('contenteditable', 'false');
     node.innerHTML = value;
