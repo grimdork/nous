@@ -1,6 +1,6 @@
-var _contactCfg = {};
+_contactCfg = {};
 
-function syncContactConfig() {
+syncContactConfig = function() {
   var metaInput = document.getElementById('page-meta');
   if (!metaInput) return;
   var fields = _contactCfg.fields || defaultContactFields();
@@ -15,7 +15,7 @@ function syncContactConfig() {
   metaInput.value = JSON.stringify(cfg);
 }
 
-function defaultContactFields() {
+defaultContactFields = function() {
   return [
     {key: 'name', type: 'text', label: 'Your Name', placeholder: '', required: true},
     {key: 'email', type: 'email', label: 'Your Email', placeholder: 'you@example.com', required: true},
@@ -24,7 +24,7 @@ function defaultContactFields() {
   ];
 }
 
-function renderContactFields(fields) {
+renderContactFields = function(fields) {
   _contactCfg.fields = fields;
   syncContactConfig();
   var c = document.getElementById('cfg-fields-list');
@@ -48,25 +48,25 @@ function renderContactFields(fields) {
   c.innerHTML = h;
 }
 
-function changeFieldType(i, t) {
+changeFieldType = function(i, t) {
   if (!_contactCfg.fields || !_contactCfg.fields[i]) return;
   _contactCfg.fields[i].type = t;
   if (t !== 'select') _contactCfg.fields[i].options = undefined;
   renderContactFields(_contactCfg.fields);
 }
 
-function addContactField() {
+addContactField = function() {
   if (!_contactCfg.fields) _contactCfg.fields = defaultContactFields();
   _contactCfg.fields.push({key: 'field' + (_contactCfg.fields.length + 1), type: 'text', label: 'New Field', placeholder: '', required: false});
   renderContactFields(_contactCfg.fields);
 }
 
-function removeContactField(i) {
+removeContactField = function(i) {
   _contactCfg.fields.splice(i, 1);
   renderContactFields(_contactCfg.fields);
 }
 
-function editFieldOptions(i) {
+editFieldOptions = function(i) {
   var f = _contactCfg.fields[i];
   if (!f || f.type !== 'select') return;
   var cur = (f.options || []).join('\n');
