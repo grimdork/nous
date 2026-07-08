@@ -15,10 +15,10 @@ import (
 	"github.com/grimdork/nous/internal/config"
 	"github.com/grimdork/nous/internal/database"
 	"github.com/grimdork/nous/internal/handlers"
-	"github.com/grimdork/nous/internal/session"
-	"github.com/grimdork/nous/templates"
-	"github.com/grimdork/nous/internal/template"
 	"github.com/grimdork/nous/internal/publisher"
+	"github.com/grimdork/nous/internal/session"
+	"github.com/grimdork/nous/internal/template"
+	"github.com/grimdork/nous/templates"
 )
 
 type integrationFixture struct {

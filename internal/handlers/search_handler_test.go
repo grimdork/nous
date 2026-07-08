@@ -9,7 +9,7 @@ import (
 func TestSearchMissingQuery(t *testing.T) {
 	f := newTestFixture(t)
 
-	w := f.request(t, "GET", 	"/_search", "", "")
+	w := f.request(t, "GET", "/_search", "", "")
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
 	}
@@ -57,7 +57,7 @@ func TestPostsList(t *testing.T) {
 		`{"title":"Post One","slug":"post-one","type":"post","status":"published","content":"<p>Content</p>"}`,
 		token)
 
-	w := f.request(t, "GET", 	"/_posts", "", "")
+	w := f.request(t, "GET", "/_posts", "", "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}

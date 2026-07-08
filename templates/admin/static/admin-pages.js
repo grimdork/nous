@@ -1,10 +1,14 @@
 // Register a custom Quill embed blot that preserves arbitrary HTML verbatim.
 // Plugin-generated HTML (tip boxes, widgets, etc.) is stored as an atomic
 // embed so Quill's clipboard matchers never touch the markup.
+// Registration goes through Parchment directly (the global blot registry)
+// AND Quill.imports under the 'blots/' key, so both insertEmbed and the
+// Delta-based updateContents path can resolve it.
 (function() {
   if (typeof Quill === 'undefined') return;
-  try { Quill.import('plugin-output'); return; } catch(e) {}
   var Embed = Quill.import('blots/embed');
+  if (!Embed) { console.warn('quill-plugin-output: blots/embed not found'); return; }
+  var Parchment = Quill.import('parchment');
   function PluginOutput(domNode) { Embed.call(this, domNode); }
   PluginOutput.prototype = Object.create(Embed.prototype);
   PluginOutput.blotName = 'plugin-output';
@@ -18,7 +22,8 @@
     return node;
   };
   PluginOutput.value = function(node) { return node.innerHTML; };
-  Quill.register(PluginOutput);
+  Parchment.register(PluginOutput);
+  Quill.register('blots/plugin-output', PluginOutput, true);
 })();
 
 async function renderDashboard(container) {
@@ -798,15 +803,15 @@ async function invokePluginEditorButton(pluginId, buttonId) {
   if (!html) return;
   var idx = sel ? sel.index : editor.getLength();
   var len = sel ? sel.length : 0;
-  // Delete selected text first
-  if (len > 0) editor.deleteText(idx, len, 'api');
-  // Insert the plugin's HTML as an atomic embed blot (preserves all markup)
-  try {
-    editor.insertEmbed(idx, 'plugin-output', html, 'api');
-    editor.setSelection(idx + 1, 0);
-  } catch(e) {
-    console.error('plugin insert embed error, falling back to paste:', e);
-    editor.clipboard.dangerouslyPasteHTML(idx, html, 'api');
-    editor.setSelection(idx + 1, 0);
-  }
+  // Build a Delta that retains content before the cursor, deletes the
+  // selection, then inserts the plugin's HTML as an atomic embed blot.
+  // This bypasses Quill's clipboard pipeline entirely so the markup is
+  // never sanitised or stripped.
+  var Delta = Quill.import('delta');
+  var delta = new Delta();
+  delta.retain(idx);
+  if (len > 0) delta.delete(len);
+  delta.insert({ 'plugin-output': html });
+  editor.updateContents(delta, 'api');
+  editor.setSelection(idx + 1, 0);
 }

@@ -43,7 +43,6 @@ func (db *DB) GetPage(id int64) (*models.Page, error) {
 	return p, nil
 }
 
-
 func (db *DB) GetPageBySlug(siteID int64, slug string) (*models.Page, error) {
 	p := &models.Page{}
 	err := db.QueryRowQ(
