@@ -1,13 +1,16 @@
 package plugin
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/d5/tengo/v2"
 	"github.com/grimdork/nous/internal/config"
+	"github.com/grimdork/nous/internal/database"
 	"github.com/grimdork/nous/internal/models"
 )
 
@@ -515,21 +518,132 @@ func TestLoadAllIgnoresNonTengo(t *testing.T) {
 // List
 // ---------------------------------------------------------------------------
 
-func TestLoadExamplePlugin(t *testing.T) {
-	src, err := os.ReadFile("../../plugins/tip-box.tengo")
+func TestLoadExamplePlugins(t *testing.T) {
+	examples := []struct {
+		file       string
+		id         string
+		expectName string
+		capName    string
+		needsDB    bool
+	}{
+		{file: "../../plugins/tip-box.tengo", id: "tip-box", expectName: "Tip Box", capName: "editor_buttons"},
+		{file: "../../plugins/auto-link.tengo", id: "auto-link", expectName: "Auto Link", capName: "filters"},
+		{file: "../../plugins/log-publish.tengo", id: "log-publish", expectName: "Log Publish", capName: "triggers", needsDB: true},
+		{file: "../../plugins/content-audit.tengo", id: "content-audit", expectName: "Content Audit", capName: "admin_tools", needsDB: true},
+		{file: "../../plugins/page-contact.tengo", id: "page-contact", expectName: "Contact Page", capName: "page_types"},
+		{file: "../../plugins/recent-posts.tengo", id: "recent-posts", expectName: "Recent Posts", capName: "sidebar_widgets", needsDB: true},
+	}
+
+	for _, ex := range examples {
+		t.Run(ex.id, func(t *testing.T) {
+			src, err := os.ReadFile(ex.file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var db *database.DB
+			if ex.needsDB {
+				db, err = database.Open(":memory:")
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { db.Close() })
+				if err := db.RunMigrations(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			e, err := NewEngine(&config.Config{DataDir: t.TempDir()}, db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := e.RegisterPlugin(ex.id, src); err != nil {
+				t.Fatalf("compile error: %s", err)
+			}
+			p := e.Get(ex.id)
+			if p == nil {
+				t.Fatal("plugin not registered")
+			}
+			if p.Meta.Name != ex.expectName {
+				t.Fatalf("expected name %q, got %q", ex.expectName, p.Meta.Name)
+			}
+			if !e.HasCapability(ex.id, ex.capName) {
+				t.Fatalf("expected capability %s", ex.capName)
+			}
+		})
+	}
+}
+
+func TestInvokeExampleContentAudit(t *testing.T) {
+	db, err := database.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
-	if err := e.RegisterPlugin("tip-box", src); err != nil {
-		t.Fatalf("example plugin compile error: %s", err)
+	t.Cleanup(func() { db.Close() })
+	if err := db.RunMigrations(); err != nil {
+		t.Fatal(err)
 	}
-	p := e.Get("tip-box")
-	if p == nil {
-		t.Fatal("plugin not registered")
+
+	// Create a site and some published pages so the query has data.
+	site, err := db.CreateSite("Test", "example.com", 1)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if p.Meta.Name != "Tip Box" {
-		t.Fatalf("expected 'Tip Box', got %s", p.Meta.Name)
+	for i, title := range []string{"First Post", "Second Post", "Third Post"} {
+		pg := models.Page{
+			SiteID:  site.ID,
+			Title:   title,
+			Slug:    fmt.Sprintf("post-%d", i+1),
+			Type:    "page",
+			Status:  "published",
+			Content: "<p>" + title + " content with several words for counting.</p>",
+		}
+		if _, err := db.CreatePage(&pg); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	src, err := os.ReadFile("../../plugins/content-audit.tengo")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	e, err := NewEngine(&config.Config{DataDir: t.TempDir()}, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.RegisterPlugin("content-audit", src); err != nil {
+		t.Fatalf("compile error: %s", err)
+	}
+
+	result, err := e.Invoke("content-audit", map[string]interface{}{
+		"capability": "admin_tools",
+		"method":     "page",
+		"tool_id":    "content-audit",
+	})
+	if err != nil {
+		t.Fatalf("invoke error: %s", err)
+	}
+
+	m, ok := result.(map[string]interface{})
+	if !ok {
+		t.Fatalf("expected map result, got %T", result)
+	}
+	html, ok := m["html"].(string)
+	if !ok {
+		t.Fatalf("expected html string in result, got %T", m["html"])
+	}
+	if !strings.Contains(html, "First Post") {
+		t.Fatalf("expected 'First Post' in HTML, got: %s", html)
+	}
+	if !strings.Contains(html, "3 pages") {
+		t.Fatalf("expected '3 pages' in HTML, got: %s", html)
+	}
+
+	js, ok := m["js"].(string)
+	if !ok {
+		t.Fatalf("expected js string in result, got %T", m["js"])
+	}
+	if !strings.HasPrefix(js, "document.getElementById") {
+		t.Fatalf("expected JS starting with getElementById, got: %s", js)
 	}
 }
 

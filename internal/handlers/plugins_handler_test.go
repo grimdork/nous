@@ -2,9 +2,13 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"os"
+	"strings"
 	"testing"
 
+	"github.com/grimdork/nous/internal/models"
 	"github.com/grimdork/nous/internal/plugin"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -256,5 +260,82 @@ func TestPluginAdminRPCNotFound(t *testing.T) {
 	w := f.request(t, "POST", "/_admin/api/plugins/nope/admin/rpc", `{"method":"x"}`, token)
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Content-audit handler-level test
+// ---------------------------------------------------------------------------
+
+func newTestFixtureWithContentAudit(t *testing.T) *testFixture {
+	t.Helper()
+	f := newTestFixture(t)
+
+	// Create published pages so the plugin has data to query.
+	for i, title := range []string{"First Post", "Second Post", "Third Post"} {
+		pg := models.Page{
+			SiteID:  f.siteID,
+			Title:   title,
+			Slug:    fmt.Sprintf("post-%d", i+1),
+			Type:    "page",
+			Status:  "published",
+			Content: "<p>" + title + " content with several words for counting.</p>",
+		}
+		if _, err := f.db.CreatePage(&pg); err != nil {
+			t.Fatalf("creating page %q: %s", title, err)
+		}
+	}
+
+	pe, err := plugin.NewEngine(f.cfg, f.db)
+	if err != nil {
+		t.Fatalf("creating plugin engine: %s", err)
+	}
+
+	src, err := os.ReadFile("../../plugins/content-audit.tengo")
+	if err != nil {
+		t.Fatalf("reading content-audit.tengo: %s", err)
+	}
+	if err := pe.RegisterPlugin("content-audit", src); err != nil {
+		t.Fatalf("registering content-audit: %s", err)
+	}
+
+	f.handler.SetPluginEngine(pe)
+	return f
+}
+
+func TestInvokeContentAuditViaHandler(t *testing.T) {
+	f := newTestFixtureWithContentAudit(t)
+	token := f.login(t)
+
+	body := `{"args":{"capability":"admin_tools","method":"page","tool_id":"content-audit"}}`
+	w := f.request(t, "POST", "/_admin/api/plugins/content-audit", body, token)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+
+	var resp struct {
+		Result map[string]interface{} `json:"result"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal error: %s", err)
+	}
+
+	html, ok := resp.Result["html"].(string)
+	if !ok {
+		t.Fatalf("expected result.html string, got result=%v", resp.Result)
+	}
+	if !strings.Contains(html, "First Post") {
+		t.Fatalf("expected 'First Post' in HTML, got: %s", html)
+	}
+	if !strings.Contains(html, "3 pages") {
+		t.Fatalf("expected '3 pages' in HTML, got: %s", html)
+	}
+
+	js, ok := resp.Result["js"].(string)
+	if !ok {
+		t.Fatalf("expected result.js string, got result=%v", resp.Result)
+	}
+	if !strings.HasPrefix(js, "document.getElementById") {
+		t.Fatalf("expected JS starting with getElementById, got: %s", js)
 	}
 }

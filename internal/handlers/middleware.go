@@ -64,7 +64,7 @@ func SecurityHeadersMiddleware(next http.Handler) http.Handler {
 			"default-src 'self'; "+
 				"img-src 'self' data: https:; "+
 				"style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; "+
-				"script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; "+
+				"script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com; "+
 				"font-src 'self' https://cdn.jsdelivr.net https://unpkg.com;")
 
 		next.ServeHTTP(w, r)
