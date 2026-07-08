@@ -1,0 +1,39 @@
+// Recent Posts — example Nous sidebar widget plugin
+//
+// Place this file in {data}/plugins/ (e.g. ~/.nous/plugins/recent-posts.tengo).
+// Restart the server or reload plugins to activate.
+//
+// Registers a sidebar widget that displays the 5 most recent published
+// pages. The widget is available for "page" and "post" page types.
+
+db := import("db")
+
+plugin_name       := "Recent Posts"
+plugin_version    := "1.0.0"
+plugin_description := "Sidebar widget showing the 5 most recent published pages"
+sidebar_widgets   := [{id: "recent-posts", label: "Recent Posts", page_types: ["page", "post"]}]
+
+result := {}
+
+if action == "invoke" && args.capability == "sidebar_widgets" {
+	siteID := 1
+	if args.site_id != undefined {
+		siteID = args.site_id
+	}
+
+	rows := db.query("SELECT title, slug FROM pages WHERE site_id = ? AND status = 'published' ORDER BY created_at DESC LIMIT 5", [siteID])
+
+	html := "<div class=\"sidebar-widget\">"
+	html += "<h4>Recent Posts</h4><ul style=\"list-style:none;padding:0;margin:0\">"
+
+	for row in rows {
+		title := ""
+		slug := ""
+		if row["title"] != undefined { title = row["title"] }
+		if row["slug"] != undefined { slug = row["slug"] }
+		html += "<li style=\"padding:0.25rem 0\"><a href=\"/" + slug + "\">" + title + "</a></li>"
+	}
+
+	html += "</ul></div>"
+	result = {html: html}
+}

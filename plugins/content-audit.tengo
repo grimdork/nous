@@ -1,0 +1,97 @@
+// Content Audit — example Nous admin tool plugin
+//
+// Place this file in {data}/plugins/ (e.g. ~/.nous/plugins/content-audit.tengo).
+// Restart the server or reload plugins to activate.
+//
+// Adds an "Admin Tools" entry labelled "Content Audit" (visible to editors+).
+// Shows a table of all published pages with estimated word counts, and
+// provides RPC for on-demand statistics.
+
+db := import("db")
+
+plugin_name       := "Content Audit"
+plugin_version    := "1.0.0"
+plugin_description := "Admin tool showing published page statistics and word counts"
+admin_tools       := [{id: "content-audit", label: "Content Audit", min_role: "editor"}]
+
+result := {}
+
+if action == "invoke" && args.capability == "admin_tools" {
+	if args.method == "page" {
+		rows := db.query("SELECT id, title, type, content FROM pages WHERE status = 'published' ORDER BY title")
+
+		html := "<div style=\"padding:0.5rem 0\">"
+		html += "<p>Published pages and their word counts.</p>"
+		html += "<table class=\"pure-table pure-table-striped\" style=\"width:100%;font-size:0.85rem\">"
+		html += "<thead><tr><th>Title</th><th>Type</th><th>Words</th><th>Chars</th></tr></thead><tbody>"
+
+		totalWords := 0
+		totalChars := 0
+		count := 0
+
+		for row in rows {
+			title := ""
+			typ := ""
+			body := ""
+			if row["title"] != undefined { title = row["title"] }
+			if row["type"] != undefined { typ = row["type"] }
+			if row["content"] != undefined { body = row["content"] }
+
+			// Estimate words: count spaces + 1.
+			sc := 0
+			for c in body {
+				if c == ' ' {
+					sc = sc + 1
+				}
+			}
+			wc := 0
+			if body != "" {
+				wc = sc + 1
+			}
+			cc := len(body)
+			totalWords = totalWords + wc
+			totalChars = totalChars + cc
+			count = count + 1
+
+			html += "<tr><td>" + title + "</td><td>" + typ + "</td><td style=\"text-align:right\">" + string(wc) + "</td><td style=\"text-align:right\">" + string(cc) + "</td></tr>"
+		}
+
+		html += "</tbody></table>"
+		html += "<p style=\"margin-top:1rem;font-size:0.85rem;color:var(--color-muted)\">"
+		html += string(count) + " pages, " + string(totalWords) + " words total, " + string(totalChars) + " characters total"
+		html += "</p></div>"
+
+		reloadJS := "document.getElementById('audit-refresh') ? document.getElementById('audit-refresh').addEventListener('click', async function(){var r=await pluginAdminRPC('content-audit',{action:'reload'});if(r&&r.html)document.getElementById('audit-content').innerHTML=r.html;}):null;"
+
+		result = {html: html, js: reloadJS}
+	}
+
+	if args.method == "rpc" {
+		if args.params != undefined && args.params["action"] == "reload" {
+			rows := db.query("SELECT id, title, type, content FROM pages WHERE status = 'published' ORDER BY title")
+			html := "<table class=\"pure-table pure-table-striped\" style=\"width:100%;font-size:0.85rem\">"
+			html += "<thead><tr><th>Title</th><th>Type</th><th>Words</th></tr></thead><tbody>"
+			for row in rows {
+				title := ""
+				typ := ""
+				body := ""
+				if row["title"] != undefined { title = row["title"] }
+				if row["type"] != undefined { typ = row["type"] }
+				if row["content"] != undefined { body = row["content"] }
+				sc := 0
+				for c in body {
+					if c == ' ' {
+						sc = sc + 1
+					}
+				}
+				wc := 0
+				if body != "" {
+					wc = sc + 1
+				}
+				html += "<tr><td>" + title + "</td><td>" + typ + "</td><td style=\"text-align:right\">" + string(wc) + "</td></tr>"
+			}
+			html += "</tbody></table>"
+			result = {html: html}
+		}
+	}
+}

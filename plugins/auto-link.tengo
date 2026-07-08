@@ -1,0 +1,33 @@
+// Auto Link — example Nous filter plugin
+//
+// Place this file in {data}/plugins/ (e.g. ~/.nous/plugins/auto-link.tengo).
+// Restart the server or reload plugins to activate.
+//
+// This plugin registers a pre_publish filter that automatically replaces
+// occurrences of a configured keyword with a hyperlinked version in page
+// content before it is published.
+
+text := import("text")
+
+plugin_name       := "Auto Link"
+plugin_version    := "1.0.0"
+plugin_description := "Replaces a keyword with an auto-linked version in published content"
+filters           := [{name: "auto-link", stage: "pre_publish", order: 10}]
+
+keyword := "Nous"
+keywordURL := "https://github.com/grimdork/nous"
+
+result := {}
+
+if action == "invoke" && args.capability == "filters" {
+	if args.name == "auto-link" {
+		content := args.content
+		if content == "" {
+			result = {content: content}
+		} else {
+			linked := "<a href=\"" + keywordURL + "\">" + keyword + "</a>"
+			out := text.replace(content, keyword, linked)
+			result = {content: out}
+		}
+	}
+}

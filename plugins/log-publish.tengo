@@ -1,0 +1,50 @@
+// Log Publish — example Nous trigger plugin
+//
+// Place this file in {data}/plugins/ (e.g. ~/.nous/plugins/log-publish.tengo).
+// Restart the server or reload plugins to activate.
+//
+// Demonstrates both pre_publish and post_publish triggers:
+//   - Pre-publish: blocks publishing if the page title is shorter than 3 chars
+//   - Post-publish: logs the event via the log module
+
+schema := import("schema")
+text   := import("text")
+log    := import("log")
+
+plugin_name       := "Log Publish"
+plugin_version    := "1.0.0"
+plugin_description := "Blocks short titles and logs every publish event"
+triggers          := [{name: "check-title", event: "pre_publish", trigger_role: "editor"}, {name: "log-publish", event: "post_publish"}]
+
+result := {}
+
+// Create the logging table on startup.
+if action == "register" {
+	schema.create_table("publish_log", [{name: "id", type: "INTEGER PRIMARY KEY AUTOINCREMENT"}, {name: "page_id", type: "INTEGER NOT NULL"}, {name: "title", type: "TEXT NOT NULL"}, {name: "user_email", type: "TEXT NOT NULL"}, {name: "published_at", type: "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"}])
+}
+
+if action == "invoke" && args.capability == "triggers" {
+	// Pre-publish: reject titles shorter than 3 characters.
+	if args.name == "check-title" && args.event == "pre_publish" {
+		title := ""
+		if args.page != undefined && args.page["title"] != undefined {
+			title = args.page["title"]
+		}
+		if text.len(title) < 3 {
+			result = {allow: false, "error": "Title must be at least 3 characters long"}
+		} else {
+			result = {allow: true}
+		}
+	}
+
+	// Post-publish: log the event.
+	if args.name == "log-publish" && args.event == "post_publish" {
+		page := args.page
+		user := args.user
+		pageTitle := ""
+		email := ""
+		if page != undefined && page["title"] != undefined { pageTitle = page["title"] }
+		if user != undefined && user["email"] != undefined { email = user["email"] }
+		log.info("Published \"" + pageTitle + "\" by " + email)
+	}
+}
