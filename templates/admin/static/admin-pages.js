@@ -1,13 +1,8 @@
-// Register a custom Quill embed blot that preserves arbitrary HTML verbatim.
-// Plugin-generated HTML (tip boxes, widgets, etc.) is stored as an atomic
-// embed so Quill's clipboard matchers never touch the markup.
-// Registration goes through Parchment directly (the global blot registry)
-// AND Quill.imports under the 'blots/' key, so both insertEmbed and the
-// Delta-based updateContents path can resolve it.
-(function() {
-  if (typeof Quill === 'undefined') return;
+function ensurePluginBlotRegistered() {
+  if (typeof Quill === 'undefined' || window.__pluginBlotRegistered) return;
+  window.__pluginBlotRegistered = true;
   var Embed = Quill.import('blots/embed');
-  if (!Embed) { console.warn('quill-plugin-output: blots/embed not found'); return; }
+  if (!Embed) return;
   var Parchment = Quill.import('parchment');
   function PluginOutput(domNode) { Embed.call(this, domNode); }
   PluginOutput.prototype = Object.create(Embed.prototype);
@@ -25,7 +20,7 @@
   PluginOutput.value = function(node) { return node.innerHTML; };
   Parchment.register(PluginOutput);
   Quill.register('blots/plugin-output', PluginOutput, true);
-})();
+}
 
 async function renderDashboard(container) {
   var [pagesData, mediaData, catsData, tagsData, navsData, usersData] = await Promise.all([
@@ -307,6 +302,7 @@ function showPageForm(id, page) {
         ],
       },
     });
+    ensurePluginBlotRegistered();
     loadPluginEditorButtons();
   }
 
@@ -393,6 +389,7 @@ function selectPageType(type) {
         ],
       },
     });
+    ensurePluginBlotRegistered();
   }
 }
 
@@ -566,6 +563,7 @@ function showPostForm(id, page) {
         ],
       },
     });
+    ensurePluginBlotRegistered();
     loadPluginEditorButtons();
   }
 
@@ -774,6 +772,7 @@ async function loadPluginPageTypes() {
 }
 
 async function invokePluginEditorButton(pluginId, buttonId) {
+  ensurePluginBlotRegistered();
   var editor = window.currentQuillEditor;
   if (!editor) return;
   var sel = editor.getSelection();
