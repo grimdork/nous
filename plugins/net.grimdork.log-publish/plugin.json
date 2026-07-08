@@ -1,0 +1,8 @@
+{
+  "id": "net.grimdork.log-publish",
+  "name": "Log Publish",
+  "author": "Nous CMS",
+  "version": "1.0.0",
+  "api_version": "0.5.1",
+  "description": "Blocks short titles and logs every publish event"
+}

@@ -28,7 +28,7 @@ func (h *Handler) handlePublish(w http.ResponseWriter, r *http.Request, user *mo
 		pages, err := h.db.ListPages(siteID, "", "draft", 0, 0)
 		if err == nil {
 			for _, pg := range pages {
-				filtered, err := h.runPrePublishFilters(pg.Content, user)
+				filtered, err := h.runPrePublishFilters(pg.Content, user, map[string]interface{}{"site_id": siteID, "page_id": pg.ID})
 				if err != nil {
 					fx.Flogln(os.Stderr, "Publish filter error on page {}: {}", pg.ID, err)
 				} else if filtered != pg.Content {
@@ -72,16 +72,20 @@ func (h *Handler) handlePublish(w http.ResponseWriter, r *http.Request, user *mo
 	writeJSON(w, http.StatusOK, map[string]string{"status": "published"})
 }
 
-func (h *Handler) runPrePublishFilters(content string, user *models.User) (string, error) {
+func (h *Handler) runPrePublishFilters(content string, user *models.User, pageInfo ...map[string]interface{}) (string, error) {
 	if h.plugins == nil {
 		return content, nil
+	}
+	var extra map[string]interface{}
+	if len(pageInfo) > 0 {
+		extra = pageInfo[0]
 	}
 	out := content
 	for _, p := range h.plugins.List() {
 		for _, f := range p.Meta.Capabilities.Filters {
 			if f.Stage == "pre_publish" {
 				var err error
-				out, err = h.plugins.RunFilter(p.Meta.ID, f.Name, out, user.Role)
+				out, err = h.plugins.RunFilter(p.Meta.ID, f.Name, out, user.Role, extra)
 				if err != nil {
 					return content, err
 				}

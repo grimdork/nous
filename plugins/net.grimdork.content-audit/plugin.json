@@ -1,0 +1,8 @@
+{
+  "id": "net.grimdork.content-audit",
+  "name": "Content Audit",
+  "author": "Nous CMS",
+  "version": "1.0.0",
+  "api_version": "0.5.1",
+  "description": "Admin tool showing published page statistics and word counts"
+}

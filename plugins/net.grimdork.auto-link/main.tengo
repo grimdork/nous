@@ -1,0 +1,25 @@
+// Auto Link — example Nous filter plugin
+//
+// Registers a pre_publish filter that replaces occurrences of a configured
+// keyword with a hyperlinked version before publishing.
+
+text := import("text")
+
+filters     := [{name: "auto-link", stage: "pre_publish", order: 10}]
+keyword     := "Nous"
+keywordURL  := "https://github.com/grimdork/nous"
+
+result := {}
+
+if action == "invoke" && args.capability == "filters" {
+	if args.name == "auto-link" {
+		content := args.content
+		if content == "" {
+			result = {content: content}
+		} else {
+			linked := "<a href=\"" + keywordURL + "\">" + keyword + "</a>"
+			out := text.replace(content, keyword, linked)
+			result = {content: out}
+		}
+	}
+}

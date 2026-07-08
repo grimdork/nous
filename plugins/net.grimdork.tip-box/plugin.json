@@ -1,0 +1,8 @@
+{
+  "id": "net.grimdork.tip-box",
+  "name": "Tip Box",
+  "author": "Nous CMS",
+  "version": "1.0.0",
+  "api_version": "0.5.1",
+  "description": "Inserts a styled tip box into the editor content"
+}

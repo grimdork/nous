@@ -77,6 +77,7 @@ func newTestFixture(t *testing.T) *testFixture {
 		t.Fatalf("creating plugin engine: %s", err)
 	}
 	h.SetPluginEngine(pe)
+	pub.SetPluginEngine(pe)
 
 	csrfToken, err := generateCSRFToken()
 	if err != nil {

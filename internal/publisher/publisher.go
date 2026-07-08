@@ -10,6 +10,7 @@ import (
 	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/database"
 	"github.com/grimdork/nous/internal/models"
+	"github.com/grimdork/nous/internal/plugin"
 )
 
 var themeCache sync.Map
@@ -24,6 +25,11 @@ type Publisher struct {
 	tmpl      templateEngine
 	dir       string
 	coreTheme *models.ThemeBundle
+	plugins   *plugin.Engine
+}
+
+func (p *Publisher) SetPluginEngine(pe *plugin.Engine) {
+	p.plugins = pe
 }
 
 type templateEngine interface {

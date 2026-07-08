@@ -1,6 +1,7 @@
 package publisher
 
 import (
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"os"
@@ -82,6 +83,36 @@ func (p *Publisher) PublishPage(page *models.Page) error {
 		pageTypeKey = "popup"
 	default:
 		pageTypeKey = "page"
+	}
+
+	content := page.Content
+	if strings.HasPrefix(page.Type, "plugin:") && p.plugins != nil {
+		parts := strings.SplitN(page.Type, ":", 3)
+		if len(parts) >= 2 {
+			pluginID := parts[1]
+			pi := p.plugins.Get(pluginID)
+			if pi != nil && pi.Meta.Enabled && pi.Meta.Error == "" && len(pi.Meta.Capabilities.PageTypes) > 0 {
+				var metaCfg map[string]interface{}
+				if page.Meta != "" {
+					json.Unmarshal([]byte(page.Meta), &metaCfg)
+				}
+				result, err := p.plugins.Invoke(pluginID, map[string]interface{}{
+					"capability": "page_types",
+					"method":     "render",
+					"site_id":    siteID,
+					"page_id":    page.ID,
+					"content":    page.Content,
+					"config":     metaCfg,
+				})
+				if err == nil {
+					if m, ok := result.(map[string]interface{}); ok {
+						if c, ok := m["content"].(string); ok {
+							content = c
+						}
+					}
+				}
+			}
+		}
 	}
 
 	cats, err := p.db.GetPageCategories(page.ID)
@@ -189,7 +220,7 @@ func (p *Publisher) PublishPage(page *models.Page) error {
 		"Settings":        settings,
 		"NavbarWithItems": navData,
 		"Sidebars":        sidebarData,
-		"Content":         template.HTML(page.Content),
+		"Content":         template.HTML(content),
 		"Title":           page.Title,
 		"GalleryData":     galleryData,
 		"CurrentURL":      currentURL,

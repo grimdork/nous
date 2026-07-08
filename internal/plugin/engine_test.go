@@ -205,11 +205,11 @@ func TestRunFilterUnknown(t *testing.T) {
 func TestRunFilterPluginNotFound(t *testing.T) {
 	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
 	out, err := e.RunFilter("nope", "f", "hello", "editor")
-	if err == nil {
-		t.Fatal("expected error")
+	if err != nil {
+		t.Fatalf("expected no error for unknown plugin, got: %s", err)
 	}
 	if out != "hello" {
-		t.Fatalf("expected original content on error, got %q", out)
+		t.Fatalf("expected original content, got %q", out)
 	}
 }
 
@@ -263,11 +263,11 @@ if action == "invoke" && args.capability == "triggers" && args.name == "block" {
 func TestRunTriggerPluginNotFound(t *testing.T) {
 	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
 	allow, msg, err := e.RunTrigger("nope", "x", "pre_publish", nil, testUser("editor"))
-	if err == nil {
-		t.Fatal("expected error")
+	if err != nil {
+		t.Fatalf("expected no error for unknown plugin, got: %s", err)
 	}
 	if !allow {
-		t.Fatal("expected allow=true on error")
+		t.Fatal("expected allow=true")
 	}
 	if msg != "" {
 		t.Fatalf("expected empty msg, got %q", msg)
@@ -520,28 +520,25 @@ func TestLoadAllIgnoresNonTengo(t *testing.T) {
 
 func TestLoadExamplePlugins(t *testing.T) {
 	examples := []struct {
-		file       string
+		dir        string
 		id         string
 		expectName string
 		capName    string
 		needsDB    bool
 	}{
-		{file: "../../plugins/tip-box.tengo", id: "tip-box", expectName: "Tip Box", capName: "editor_buttons"},
-		{file: "../../plugins/auto-link.tengo", id: "auto-link", expectName: "Auto Link", capName: "filters"},
-		{file: "../../plugins/log-publish.tengo", id: "log-publish", expectName: "Log Publish", capName: "triggers", needsDB: true},
-		{file: "../../plugins/content-audit.tengo", id: "content-audit", expectName: "Content Audit", capName: "admin_tools", needsDB: true},
-		{file: "../../plugins/page-contact.tengo", id: "page-contact", expectName: "Contact Page", capName: "page_types"},
-		{file: "../../plugins/recent-posts.tengo", id: "recent-posts", expectName: "Recent Posts", capName: "sidebar_widgets", needsDB: true},
+		{dir: "../../plugins/net.grimdork.tip-box", id: "net.grimdork.tip-box", expectName: "Tip Box", capName: "editor_buttons"},
+		{dir: "../../plugins/net.grimdork.auto-link", id: "net.grimdork.auto-link", expectName: "Auto Link", capName: "filters"},
+		{dir: "../../plugins/net.grimdork.log-publish", id: "net.grimdork.log-publish", expectName: "Log Publish", capName: "triggers", needsDB: true},
+		{dir: "../../plugins/net.grimdork.content-audit", id: "net.grimdork.content-audit", expectName: "Content Audit", capName: "admin_tools", needsDB: true},
+		{dir: "../../plugins/net.grimdork.page-contact", id: "net.grimdork.page-contact", expectName: "Contact Page", capName: "page_types", needsDB: true},
+		{dir: "../../plugins/net.grimdork.recent-posts", id: "net.grimdork.recent-posts", expectName: "Recent Posts", capName: "sidebar_widgets", needsDB: true},
 	}
 
 	for _, ex := range examples {
 		t.Run(ex.id, func(t *testing.T) {
-			src, err := os.ReadFile(ex.file)
-			if err != nil {
-				t.Fatal(err)
-			}
 			var db *database.DB
 			if ex.needsDB {
+				var err error
 				db, err = database.Open(":memory:")
 				if err != nil {
 					t.Fatal(err)
@@ -555,8 +552,27 @@ func TestLoadExamplePlugins(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := e.RegisterPlugin(ex.id, src); err != nil {
-				t.Fatalf("compile error: %s", err)
+
+			destDir := filepath.Join(e.dir, ex.id)
+			if err := os.MkdirAll(destDir, 0755); err != nil {
+				t.Fatal(err)
+			}
+			entries, err := os.ReadDir(ex.dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, entry := range entries {
+				src, err := os.ReadFile(filepath.Join(ex.dir, entry.Name()))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(destDir, entry.Name()), src, 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if err := e.LoadDir(ex.id); err != nil {
+				t.Fatalf("load error: %s", err)
 			}
 			p := e.Get(ex.id)
 			if p == nil {
@@ -601,7 +617,7 @@ func TestInvokeExampleContentAudit(t *testing.T) {
 		}
 	}
 
-	src, err := os.ReadFile("../../plugins/content-audit.tengo")
+	src, err := os.ReadFile("../../plugins/net.grimdork.content-audit/main.tengo")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -610,11 +626,11 @@ func TestInvokeExampleContentAudit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.RegisterPlugin("content-audit", src); err != nil {
+	if err := e.RegisterPlugin("net.grimdork.content-audit", src); err != nil {
 		t.Fatalf("compile error: %s", err)
 	}
 
-	result, err := e.Invoke("content-audit", map[string]interface{}{
+	result, err := e.Invoke("net.grimdork.content-audit", map[string]interface{}{
 		"capability": "admin_tools",
 		"method":     "page",
 		"tool_id":    "content-audit",
@@ -659,6 +675,119 @@ func TestList(t *testing.T) {
 	}
 	if e.List()[0].Meta.ID != "a" {
 		t.Fatalf("expected sorted by ID; first should be 'a', got %s", e.List()[0].Meta.ID)
+	}
+}
+
+func TestEnableDisable(t *testing.T) {
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	e.RegisterPlugin("test", []byte(`plugin_name := "Test"`))
+
+	p := e.Get("test")
+	if p == nil || !p.Meta.Enabled {
+		t.Fatal("expected plugin to be enabled by default")
+	}
+
+	if err := e.Disable("test"); err != nil {
+		t.Fatalf("disable error: %s", err)
+	}
+	p = e.Get("test")
+	if p.Meta.Enabled {
+		t.Fatal("expected plugin to be disabled")
+	}
+
+	_, err := e.Invoke("test", nil)
+	if err == nil || !strings.Contains(err.Error(), "disabled") {
+		t.Fatalf("expected disabled error, got: %s", err)
+	}
+
+	e.Enable("test")
+	p = e.Get("test")
+	if !p.Meta.Enabled {
+		t.Fatal("expected plugin to be re-enabled")
+	}
+
+	// RunFilter and RunTrigger should skip disabled plugins
+	e.Disable("test")
+	out, err := e.RunFilter("test", "f", "hello", "editor")
+	if err != nil {
+		t.Fatalf("RunFilter on disabled plugin should not error: %s", err)
+	}
+	if out != "hello" {
+		t.Fatalf("RunFilter on disabled plugin should return content unchanged, got %q", out)
+	}
+
+	allow, msg, err := e.RunTrigger("test", "t", "pre_publish", nil, testUser("editor"))
+	if err != nil {
+		t.Fatalf("RunTrigger on disabled plugin should not error: %s", err)
+	}
+	if !allow || msg != "" {
+		t.Fatalf("RunTrigger on disabled plugin should return allow=true, got allow=%v msg=%q", allow, msg)
+	}
+
+	// HasCapabilityByFilter and HasTriggerByEvent should skip disabled plugins
+	e.RegisterPlugin("filt", []byte(`filters := [{name: "f", stage: "pre_publish", order: 1}]`))
+	e.RegisterPlugin("trig", []byte(`triggers := [{name: "t", event: "pre_publish"}]`))
+	if !e.HasCapabilityByFilter("pre_publish") {
+		t.Fatal("expected HasCapabilityByFilter true")
+	}
+	if !e.HasTriggerByEvent("pre_publish") {
+		t.Fatal("expected HasTriggerByEvent true")
+	}
+	e.Disable("filt")
+	e.Disable("trig")
+	if e.HasCapabilityByFilter("pre_publish") {
+		t.Fatal("expected HasCapabilityByFilter false after disable")
+	}
+	if e.HasTriggerByEvent("pre_publish") {
+		t.Fatal("expected HasTriggerByEvent false after disable")
+	}
+}
+
+func TestDisableUnknownPlugin(t *testing.T) {
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	err := e.Disable("nope")
+	if err == nil {
+		t.Fatal("expected error for unknown plugin")
+	}
+}
+
+func TestStatePersistence(t *testing.T) {
+	dir := t.TempDir()
+	e1, _ := NewEngine(&config.Config{DataDir: dir}, nil)
+	e1.RegisterPlugin("a", []byte(`plugin_name := "A"`))
+	e1.RegisterPlugin("b", []byte(`plugin_name := "B"`))
+
+	e1.Disable("a")
+
+	// Create a new engine loading from the same dir + state
+	e2, _ := NewEngine(&config.Config{DataDir: dir}, nil)
+	e2.RegisterPlugin("a", []byte(`plugin_name := "A"`))
+	e2.RegisterPlugin("b", []byte(`plugin_name := "B"`))
+
+	pa := e2.Get("a")
+	if pa.Meta.Enabled {
+		t.Fatal("expected 'a' to be disabled after state reload")
+	}
+	pb := e2.Get("b")
+	if !pb.Meta.Enabled {
+		t.Fatal("expected 'b' to be enabled after state reload")
+	}
+}
+
+func TestListEnabledField(t *testing.T) {
+	e, _ := NewEngine(&config.Config{DataDir: t.TempDir()}, nil)
+	e.RegisterPlugin("a", []byte(`plugin_name := "A"`))
+	e.RegisterPlugin("b", []byte(`plugin_name := "B"`))
+	e.Disable("b")
+
+	list := e.List()
+	for _, p := range list {
+		if p.Meta.ID == "b" && p.Meta.Enabled {
+			t.Fatal("expected 'b' to show as disabled in list")
+		}
+		if p.Meta.ID == "a" && !p.Meta.Enabled {
+			t.Fatal("expected 'a' to show as enabled in list")
+		}
 	}
 }
 

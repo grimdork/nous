@@ -25,6 +25,8 @@ document.addEventListener('DOMContentLoaded', async function() {
     if (ptab) ptab.style.display = '';
     var plt = document.querySelector('[data-view="plugins"]');
     if (plt) plt.style.display = '';
+    var msg = document.querySelector('[data-view="messages"]');
+    if (msg) msg.style.display = '';
   }
 
   await loadSites();
@@ -47,6 +49,9 @@ document.addEventListener('DOMContentLoaded', async function() {
 
   var savedMedia = localStorage.getItem('nous_media_tab');
   if (savedMedia) mediaSubView = savedMedia;
+
+  var savedPlugins = localStorage.getItem('nous_plugins_tab');
+  if (savedPlugins) pluginSubView = savedPlugins;
 
   navigateTo(localStorage.getItem('nous_last_view') || 'dashboard');
 });
@@ -123,6 +128,7 @@ async function navigateTo(view) {
     case 'profiles': renderProfiles(container); break;
     case 'users': renderUsers(container); break;
     case 'plugins': renderPlugins(container); break;
+    case 'messages': renderMessages(container); break;
     default: container.innerHTML = '<h2>Not found</h2>';
   }
 }

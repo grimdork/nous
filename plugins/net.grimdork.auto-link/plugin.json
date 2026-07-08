@@ -1,0 +1,8 @@
+{
+  "id": "net.grimdork.auto-link",
+  "name": "Auto Link",
+  "author": "Nous CMS",
+  "version": "1.0.0",
+  "api_version": "0.5.1",
+  "description": "Replaces a keyword with an auto-linked version in published content"
+}

@@ -16,7 +16,7 @@ func (db *DB) ListRecentPosts(siteID int64, limit int) ([]models.Page, error) {
 		limit = 5
 	}
 	rows, err := db.QueryQ(
-		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, show_navbar, sidebar_mode, sidebar_pos, blog_style, posts_per_page, published_at, created_at, updated_at
+		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, show_navbar, sidebar_mode, sidebar_pos, blog_style, posts_per_page, published_at, created_at, updated_at, meta
 		 FROM pages WHERE site_id = ? AND type = 'post' AND status = 'published' ORDER BY created_at DESC LIMIT ?`, siteID, limit,
 	)
 	if err != nil {
@@ -30,7 +30,7 @@ func (db *DB) ListRecentPosts(siteID int64, limit int) ([]models.Page, error) {
 		if err := rows.Scan(&p.ID, &p.SiteID, &p.Type, &p.Title, &p.Slug,
 			&p.Path, &p.IsHome,
 			&p.Content, &p.FeaturedMediaID, &p.GalleryID, &p.GalleryType, &p.AuthorID,
-			&p.Status, &p.Template, &p.ShowNavbar, &p.SidebarMode, &p.SidebarPos, &p.BlogStyle, &p.PostsPerPage, &p.PublishedAt, &p.CreatedAt, &p.UpdatedAt); err != nil {
+			&p.Status, &p.Template, &p.ShowNavbar, &p.SidebarMode, &p.SidebarPos, &p.BlogStyle, &p.PostsPerPage, &p.PublishedAt, &p.CreatedAt, &p.UpdatedAt, &p.Meta); err != nil {
 			return nil, fmt.Errorf("scanning post: %w", err)
 		}
 		posts = append(posts, p)

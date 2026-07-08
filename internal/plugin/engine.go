@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -39,6 +40,12 @@ type AdminTool struct {
 	MinRole string `json:"min_role"`
 }
 
+type PluginHandlerDef struct {
+	Method  string `json:"method"`
+	Path    string `json:"path"`
+	Summary string `json:"summary"`
+}
+
 type PageType struct {
 	ID    string `json:"id"`
 	Label string `json:"label"`
@@ -51,21 +58,25 @@ type SidebarWidget struct {
 }
 
 type Capabilities struct {
-	EditorButtons  []EditorButton  `json:"editor_buttons,omitempty"`
-	Filters        []FilterDef     `json:"filters,omitempty"`
-	Triggers       []TriggerDef    `json:"triggers,omitempty"`
-	AdminTools     []AdminTool     `json:"admin_tools,omitempty"`
-	PageTypes      []PageType      `json:"page_types,omitempty"`
-	SidebarWidgets []SidebarWidget `json:"sidebar_widgets,omitempty"`
+	EditorButtons  []EditorButton      `json:"editor_buttons,omitempty"`
+	Filters        []FilterDef         `json:"filters,omitempty"`
+	Triggers       []TriggerDef        `json:"triggers,omitempty"`
+	AdminTools     []AdminTool         `json:"admin_tools,omitempty"`
+	PageTypes      []PageType          `json:"page_types,omitempty"`
+	SidebarWidgets []SidebarWidget     `json:"sidebar_widgets,omitempty"`
+	PluginHandlers []PluginHandlerDef  `json:"plugin_handlers,omitempty"`
 }
 
 type PluginMeta struct {
 	ID           string       `json:"id"`
 	Name         string       `json:"name"`
+	Author       string       `json:"author,omitempty"`
 	Version      string       `json:"version"`
+	APIVersion   string       `json:"api_version,omitempty"`
 	Description  string       `json:"description"`
 	Capabilities Capabilities `json:"capabilities"`
 	Error        string       `json:"error,omitempty"`
+	Enabled      bool         `json:"enabled"`
 }
 
 type PluginInstance struct {
@@ -74,12 +85,15 @@ type PluginInstance struct {
 }
 
 type Engine struct {
-	mu      sync.RWMutex
-	plugins map[string]*PluginInstance
-	dir     string
-	cfg     *config.Config
-	db      *database.DB
-	mods    *tengo.ModuleMap
+	mu            sync.RWMutex
+	plugins       map[string]*PluginInstance
+	dir           string
+	cfg           *config.Config
+	db            *database.DB
+	mods          *tengo.ModuleMap
+	version       string   // Nous version for API compatibility checks
+	disabled      map[string]bool
+	stateFilePath string
 }
 
 func NewEngine(cfg *config.Config, db *database.DB) (*Engine, error) {
@@ -89,14 +103,76 @@ func NewEngine(cfg *config.Config, db *database.DB) (*Engine, error) {
 	}
 
 	e := &Engine{
-		plugins: make(map[string]*PluginInstance),
-		dir:     dir,
-		cfg:     cfg,
-		db:      db,
+		plugins:       make(map[string]*PluginInstance),
+		dir:           dir,
+		cfg:           cfg,
+		db:            db,
+		version:       "dev",
+		disabled:      make(map[string]bool),
+		stateFilePath: filepath.Join(dir, ".state.json"),
 	}
 
 	e.buildModules()
+	e.loadState()
 	return e, nil
+}
+
+func (e *Engine) SetVersion(v string) {
+	e.version = v
+}
+
+func (e *Engine) loadState() {
+	data, err := os.ReadFile(e.stateFilePath)
+	if err != nil {
+		return
+	}
+	var st struct {
+		Disabled []string `json:"disabled"`
+	}
+	if err := json.Unmarshal(data, &st); err != nil {
+		return
+	}
+	for _, id := range st.Disabled {
+		e.disabled[id] = true
+	}
+}
+
+func (e *Engine) saveState() {
+	disabled := make([]string, 0, len(e.disabled))
+	for id := range e.disabled {
+		disabled = append(disabled, id)
+	}
+	data, err := json.Marshal(map[string]any{"disabled": disabled})
+	if err != nil {
+		return
+	}
+	os.WriteFile(e.stateFilePath, data, 0644)
+}
+
+func (e *Engine) Disable(id string) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	p, ok := e.plugins[id]
+	if !ok {
+		return fmt.Errorf("plugin not found: %s", id)
+	}
+	e.disabled[id] = true
+	p.Meta.Enabled = false
+	e.saveState()
+	return nil
+}
+
+func (e *Engine) Enable(id string) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	p, ok := e.plugins[id]
+	if !ok {
+		return fmt.Errorf("plugin not found: %s", id)
+	}
+	delete(e.disabled, id)
+	p.Meta.Enabled = true
+	e.saveState()
+	return nil
 }
 
 func (e *Engine) buildModules() {
@@ -120,6 +196,14 @@ func (e *Engine) LoadAll() error {
 	var errs []string
 	for _, entry := range entries {
 		if entry.IsDir() {
+			id := entry.Name()
+			if _, err := os.Stat(filepath.Join(e.dir, id, "plugin.json")); os.IsNotExist(err) {
+				continue
+			}
+			if err := e.LoadDir(id); err != nil {
+				e.registerFailed(id, err.Error())
+				errs = append(errs, fmt.Sprintf("%s: %s", id, err))
+			}
 			continue
 		}
 		if !strings.HasSuffix(entry.Name(), ".tengo") {
@@ -137,13 +221,52 @@ func (e *Engine) LoadAll() error {
 	return nil
 }
 
+func (e *Engine) LoadDir(id string) error {
+	dir := filepath.Join(e.dir, id)
+	mf, err := os.ReadFile(filepath.Join(dir, "plugin.json"))
+	if err != nil {
+		return fmt.Errorf("reading plugin.json: %w", err)
+	}
+
+	var manifest PluginManifest
+	if err := json.Unmarshal(mf, &manifest); err != nil {
+		return fmt.Errorf("parsing plugin.json: %w", err)
+	}
+	if manifest.ID != id {
+		return fmt.Errorf("plugin ID mismatch: directory %q, manifest %q", id, manifest.ID)
+	}
+
+	src, err := os.ReadFile(filepath.Join(dir, "main.tengo"))
+	if err != nil {
+		return fmt.Errorf("reading main.tengo: %w", err)
+	}
+
+	meta, compiled, err := e.compilePlugin(id, src)
+	if err != nil {
+		return err
+	}
+
+	meta.Name = manifest.Name
+	meta.Author = manifest.Author
+	meta.Version = manifest.Version
+	meta.APIVersion = manifest.APIVersion
+	meta.Description = manifest.Description
+	meta.Enabled = !e.disabled[id]
+
+	e.mu.Lock()
+	e.plugins[id] = &PluginInstance{Meta: *meta, Compiled: compiled}
+	e.mu.Unlock()
+	return nil
+}
+
 func (e *Engine) registerFailed(id, errMsg string) {
 	e.mu.Lock()
 	e.plugins[id] = &PluginInstance{
 		Meta: PluginMeta{
-			ID:    id,
-			Name:  id,
-			Error: errMsg,
+			ID:      id,
+			Name:    id,
+			Error:   errMsg,
+			Enabled: !e.disabled[id],
 		},
 	}
 	e.mu.Unlock()
@@ -161,6 +284,8 @@ func (e *Engine) Load(id string) error {
 		return err
 	}
 
+	meta.Enabled = !e.disabled[id]
+
 	e.mu.Lock()
 	e.plugins[id] = &PluginInstance{Meta: *meta, Compiled: compiled}
 	e.mu.Unlock()
@@ -173,6 +298,9 @@ func (e *Engine) RegisterPlugin(id string, src []byte) error {
 	if err != nil {
 		return err
 	}
+
+	meta.Enabled = !e.disabled[id]
+
 	e.mu.Lock()
 	e.plugins[id] = &PluginInstance{Meta: *meta, Compiled: compiled}
 	e.mu.Unlock()
@@ -212,8 +340,14 @@ func (e *Engine) readMeta(id string, compiled *tengo.Compiled) *PluginMeta {
 	if v := compiled.Get("plugin_name"); v != nil {
 		m.Name = toString(v.Value())
 	}
+	if v := compiled.Get("plugin_author"); v != nil {
+		m.Author = toString(v.Value())
+	}
 	if v := compiled.Get("plugin_version"); v != nil {
 		m.Version = toString(v.Value())
+	}
+	if v := compiled.Get("plugin_api_version"); v != nil {
+		m.APIVersion = toString(v.Value())
 	}
 	if v := compiled.Get("plugin_description"); v != nil {
 		m.Description = toString(v.Value())
@@ -335,6 +469,24 @@ func (e *Engine) readMeta(id string, compiled *tengo.Compiled) *PluginMeta {
 		}
 	}
 
+	// Plugin handlers
+	if v := compiled.Get("plugin_handlers"); v != nil {
+		if arr, ok := v.Value().([]interface{}); ok {
+			for _, item := range arr {
+				if m2, ok := item.(map[string]interface{}); ok {
+					h := PluginHandlerDef{
+						Method:  toString(m2["method"]),
+						Path:    toString(m2["path"]),
+						Summary: toString(m2["summary"]),
+					}
+					if h.Method != "" && h.Path != "" {
+						m.Capabilities.PluginHandlers = append(m.Capabilities.PluginHandlers, h)
+					}
+				}
+			}
+		}
+	}
+
 	return m
 }
 
@@ -391,6 +543,9 @@ func (e *Engine) Invoke(pluginID string, args map[string]interface{}) (interface
 	if p == nil {
 		return nil, fmt.Errorf("plugin not found: %s", pluginID)
 	}
+	if !p.Meta.Enabled {
+		return nil, fmt.Errorf("plugin %s is disabled", pluginID)
+	}
 	if p.Meta.Error != "" {
 		return nil, fmt.Errorf("plugin %s has error: %s", pluginID, p.Meta.Error)
 	}
@@ -424,7 +579,7 @@ func (e *Engine) HasCapabilityByFilter(stage string) bool {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	for _, p := range e.plugins {
-		if p.Meta.Error != "" {
+		if p.Meta.Error != "" || !p.Meta.Enabled {
 			continue
 		}
 		for _, f := range p.Meta.Capabilities.Filters {
@@ -440,7 +595,7 @@ func (e *Engine) HasTriggerByEvent(event string) bool {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	for _, p := range e.plugins {
-		if p.Meta.Error != "" {
+		if p.Meta.Error != "" || !p.Meta.Enabled {
 			continue
 		}
 		for _, t := range p.Meta.Capabilities.Triggers {
@@ -450,6 +605,19 @@ func (e *Engine) HasTriggerByEvent(event string) bool {
 		}
 	}
 	return false
+}
+
+func (e *Engine) LookupHandler(pluginID, method, path string) *PluginHandlerDef {
+	p := e.Get(pluginID)
+	if p == nil || p.Meta.Error != "" || !p.Meta.Enabled {
+		return nil
+	}
+	for _, h := range p.Meta.Capabilities.PluginHandlers {
+		if h.Method == method && h.Path == path {
+			return &h
+		}
+	}
+	return nil
 }
 
 func (e *Engine) HasCapability(pluginID string, capName string) bool {
@@ -501,13 +669,23 @@ func (e *Engine) CheckRole(pluginID, toolID string, user *models.User) bool {
 	return false
 }
 
-func (e *Engine) RunFilter(pluginID, filterName string, content string, userRole string) (string, error) {
-	result, err := e.Invoke(pluginID, map[string]interface{}{
+func (e *Engine) RunFilter(pluginID, filterName string, content string, userRole string, extra ...map[string]interface{}) (string, error) {
+	p := e.Get(pluginID)
+	if p == nil || !p.Meta.Enabled {
+		return content, nil
+	}
+	args := map[string]interface{}{
 		"capability": "filters",
 		"name":       filterName,
 		"content":    content,
 		"user_role":  userRole,
-	})
+	}
+	for _, m := range extra {
+		for k, v := range m {
+			args[k] = v
+		}
+	}
+	result, err := e.Invoke(pluginID, args)
 	if err != nil {
 		return content, err
 	}
@@ -520,6 +698,10 @@ func (e *Engine) RunFilter(pluginID, filterName string, content string, userRole
 }
 
 func (e *Engine) RunTrigger(pluginID, triggerName, event string, pageData map[string]interface{}, user *models.User) (bool, string, error) {
+	p := e.Get(pluginID)
+	if p == nil || !p.Meta.Enabled {
+		return true, "", nil
+	}
 	result, err := e.Invoke(pluginID, map[string]interface{}{
 		"capability": "triggers",
 		"name":       triggerName,

@@ -1,8 +1,5 @@
 // Log Publish — example Nous trigger plugin
 //
-// Place this file in {data}/plugins/ (e.g. ~/.nous/plugins/log-publish.tengo).
-// Restart the server or reload plugins to activate.
-//
 // Demonstrates both pre_publish and post_publish triggers:
 //   - Pre-publish: blocks publishing if the page title is shorter than 3 chars
 //   - Post-publish: logs the event via the log module
@@ -11,10 +8,7 @@ schema := import("schema")
 text   := import("text")
 log    := import("log")
 
-plugin_name       := "Log Publish"
-plugin_version    := "1.0.0"
-plugin_description := "Blocks short titles and logs every publish event"
-triggers          := [{name: "check-title", event: "pre_publish", trigger_role: "editor"}, {name: "log-publish", event: "post_publish"}]
+triggers := [{name: "check-title", event: "pre_publish", trigger_role: "editor"}, {name: "log-publish", event: "post_publish"}]
 
 result := {}
 

@@ -18,7 +18,7 @@ import (
 	"github.com/grimdork/nous/templates"
 )
 
-func Serve(cfg *config.Config, db *database.DB) error {
+func Serve(cfg *config.Config, db *database.DB, nousVersion string) error {
 	sessions := session.New(db, cfg.SessionTTL, cfg.SecureCookies)
 	defer sessions.Stop()
 
@@ -29,6 +29,9 @@ func Serve(cfg *config.Config, db *database.DB) error {
 	pe, err := plugin.NewEngine(cfg, db)
 	if err != nil {
 		return err
+	}
+	if nousVersion != "" {
+		pe.SetVersion(nousVersion)
 	}
 	if err := pe.LoadAll(); err != nil {
 		fx.Flogln(os.Stderr, "plugin load errors: {}", err)
@@ -41,6 +44,7 @@ func Serve(cfg *config.Config, db *database.DB) error {
 		}
 	}
 	h.SetPluginEngine(pe)
+	pub.SetPluginEngine(pe)
 
 	blocker := handlers.NewIPBlocker(db)
 

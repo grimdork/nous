@@ -75,6 +75,8 @@ func (h *Handler) serveAdminAPI(w http.ResponseWriter, r *http.Request) {
 		h.handlePlugins(w, r, idStr, parts, user)
 	case "page-attachments":
 		h.handlePageAttachments(w, r, idStr, user)
+	case "messages":
+		h.handleMessages(w, r, idStr, user)
 	default:
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Unknown resource: " + resource})
 	}

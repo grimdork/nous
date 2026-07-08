@@ -201,6 +201,7 @@ function showPageForm(id, page) {
   ];
 
   var html = '<input type="hidden" id="page-id" value="' + id + '">';
+  html += '<input type="hidden" id="page-meta" value="' + esc(page.meta || '{}') + '">';
 
   html += '<div style="display:flex;gap:0.5rem;margin-bottom:1rem">';
   typeCards.forEach(function(tc) {
@@ -278,6 +279,8 @@ function showPageForm(id, page) {
     '<div id="page-attachments-list"></div>' +
     '<button class="pure-button btn-sm" onclick="addPageAttachment()" style="margin-top:0.5rem">+ Add Attachment</button></div></div>';
 
+  html += '<div id="plugin-editor-extra" style="margin-top:1rem;border-top:1px solid var(--color-border);padding-top:1rem;display:none"></div>';
+
   html += '<div style="display:flex;gap:0.5rem">' +
     '<button class="pure-button" onclick="savePageFromWizard(' + id + ', false)">Save Draft</button>' +
     '<button class="pure-button pure-button-primary" onclick="savePageFromWizard(' + id + ', true)">Save &amp; Publish</button>' +
@@ -308,6 +311,7 @@ function showPageForm(id, page) {
   }
 
   loadPluginPageTypes();
+  loadPluginEditorExtra(page);
 
   apiFetch(AdminPath + 'api/categories').then(function(catsData) {
     var cats = catsData.categories || [];
@@ -451,6 +455,9 @@ async function savePageFromWizard(id, publish) {
 
   var attTitleEl = document.getElementById('page-attachments-title');
   if (attTitleEl) body.attachments_title = attTitleEl.value;
+
+  var metaEl = document.getElementById('page-meta');
+  if (metaEl && metaEl.value && metaEl.value !== '{}') body.meta = metaEl.value;
 
   var method = id > 0 ? 'PUT' : 'POST';
   var url = id > 0 ? AdminPath + 'api/pages/' + id : AdminPath + 'api/pages';
@@ -820,5 +827,52 @@ async function invokePluginEditorButton(pluginId, buttonId) {
   } catch(e) {
     console.error('plugin insert error:', e);
     showToast('Plugin insert failed: ' + e.message);
+  }
+}
+
+async function loadPluginEditorExtra(page) {
+  var type = page.type || '';
+  if (type.indexOf('plugin:') !== 0) return;
+
+  var parts = type.split(':');
+  if (parts.length < 3) return;
+  var pluginId = parts[1];
+  var typeId = parts[2];
+
+  var metaInput = document.getElementById('page-meta');
+  var container = document.getElementById('plugin-editor-extra');
+  if (!container || !metaInput) return;
+
+  var config = {};
+  try { config = JSON.parse(metaInput.value || '{}'); } catch(e) {}
+
+  try {
+    var res = await apiFetch(AdminPath + 'api/plugins/' + encodeURIComponent(pluginId), {
+      method: 'POST',
+      body: JSON.stringify({
+        args: {
+          capability: 'page_types',
+          method: 'editor_extra',
+          type_id: typeId,
+          site_id: currentSiteId,
+          page_id: page.id || 0,
+          config: config,
+        }
+      })
+    });
+
+    var result = res.result || {};
+    var html = result.html || '';
+    var js = result.js || '';
+
+    if (html) {
+      container.style.display = '';
+      container.innerHTML = html;
+      if (js) {
+        try { new Function(js)(); } catch(e) { console.error('Plugin editor extra JS error:', e); }
+      }
+    }
+  } catch(e) {
+    console.error('Plugin editor extra error:', e);
   }
 }

@@ -130,7 +130,7 @@ func TestServeGracefulShutdown(t *testing.T) {
 
 	errCh := make(chan error, 1)
 	go func() {
-		errCh <- Serve(cfg, db)
+		errCh <- Serve(cfg, db, "dev")
 	}()
 
 	// Wait for server to start

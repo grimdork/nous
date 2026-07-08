@@ -35,6 +35,11 @@ func (h *Handler) servePublic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if strings.HasPrefix(r.URL.Path, "/_plugin/") {
+		h.handlePluginPublicEndpoint(w, r, siteID)
+		return
+	}
+
 	publicDir := filepath.Join(h.cfg.DataDir, "sites", fmt.Sprint(siteID), "public")
 	fs := http.FileServer(http.Dir(publicDir))
 

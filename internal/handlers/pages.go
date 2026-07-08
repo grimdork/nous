@@ -120,7 +120,7 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 		h.ensureUserSetup(siteID, user)
 
 		if body.Page.Status == "published" {
-			content, err := h.runPrePublishFilters(body.Page.Content, user)
+			content, err := h.runPrePublishFilters(body.Page.Content, user, map[string]interface{}{"site_id": siteID})
 			if err != nil {
 				fx.Flogln(os.Stderr, "Publish filter error: {}", err)
 			} else {
@@ -234,7 +234,7 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 		h.ensureUserSetup(siteID, user)
 
 		if body.Status == "published" {
-			content, err := h.runPrePublishFilters(body.Page.Content, user)
+			content, err := h.runPrePublishFilters(body.Page.Content, user, map[string]interface{}{"site_id": siteID, "page_id": id})
 			if err != nil {
 				fx.Flogln(os.Stderr, "Publish filter error: {}", err)
 			} else {
@@ -322,7 +322,7 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 		page.Status = patchBody.Status
 
 		if patchBody.Status == "published" {
-			content, err := h.runPrePublishFilters(page.Content, user)
+			content, err := h.runPrePublishFilters(page.Content, user, map[string]interface{}{"site_id": page.SiteID, "page_id": id})
 			if err != nil {
 				fx.Flogln(os.Stderr, "Publish filter error: {}", err)
 			} else {

@@ -7,10 +7,46 @@ import (
 )
 
 func (h *Handler) handlePlugins(w http.ResponseWriter, r *http.Request, idStr string, parts []string, user *models.User) {
-	// Check for sub-routes: plugins/{id}/admin/rpc
-	if len(parts) >= 4 && parts[2] == "admin" && parts[3] == "rpc" && idStr != "" {
-		h.handlePluginAdminRPC(w, r, idStr, user)
+	// Sub-routes without a plugin ID
+	if idStr == "install" && len(parts) == 2 {
+		h.handlePluginInstall(w, r, user)
 		return
+	}
+	if idStr == "updates" && len(parts) == 2 {
+		h.handlePluginUpdates(w, r, user)
+		return
+	}
+	if idStr == "package" && len(parts) == 2 {
+		h.handlePluginPackage(w, r, user)
+		return
+	}
+
+	// Sub-routes with a plugin ID
+	if idStr != "" {
+		if len(parts) >= 4 && parts[2] == "admin" && parts[3] == "rpc" {
+			h.handlePluginAdminRPC(w, r, idStr, user)
+			return
+		}
+		if len(parts) >= 3 && parts[2] == "update" {
+			h.handlePluginUpdate(w, r, idStr, user)
+			return
+		}
+		if len(parts) >= 3 && parts[2] == "uninstall" {
+			h.handlePluginUninstall(w, r, idStr, user)
+			return
+		}
+		if len(parts) >= 3 && parts[2] == "disable" {
+			h.handlePluginDisable(w, r, idStr, user)
+			return
+		}
+		if len(parts) >= 3 && parts[2] == "enable" {
+			h.handlePluginEnable(w, r, idStr, user)
+			return
+		}
+		if len(parts) >= 4 && parts[2] == "package" {
+			h.handlePluginPackageDownload(w, r, idStr, parts[3], user)
+			return
+		}
 	}
 
 	if h.plugins == nil {

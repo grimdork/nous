@@ -22,6 +22,7 @@ type Page struct {
 	SidebarPos           string     `json:"sidebar_pos"`
 	BlogStyle            string     `json:"blog_style"`
 	PostsPerPage         int        `json:"posts_per_page"`
+	Meta                 string     `json:"meta"`
 	PublishedAt          *Timestamp `json:"published_at"`
 	CreatedAt            Timestamp  `json:"created_at"`
 	UpdatedAt            Timestamp  `json:"updated_at"`

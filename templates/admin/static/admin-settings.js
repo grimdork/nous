@@ -11,19 +11,27 @@ function switchSettingsTab(tab) {
 }
 
 async function renderSettings(container) {
+  // Check if any admin tools exist
+  var pluginsData = await apiFetch(AdminPath + 'api/plugins');
+  var plugins = pluginsData.plugins || [];
+  var hasAdminTools = plugins.some(function(p) { return p.capabilities && p.capabilities.admin_tools && p.capabilities.admin_tools.length > 0 && p.enabled !== false && !p.error; });
+
   var tabs = [
     { id: 'general', label: 'General' },
     { id: 'theme', label: 'Theme' },
     { id: 'navbars', label: 'Navigation' },
     { id: 'categories', label: 'Categories' },
     { id: 'tags', label: 'Tags' },
-    { id: 'import', label: 'Import/Export' },
-    { id: 'api-keys', label: 'API Keys' },
   ];
-  var tabHtml = '<div style="display:flex;gap:0;margin-bottom:1rem;border-bottom:2px solid var(--color-border)">';
+  if (hasAdminTools) {
+    tabs.push({ id: 'tools', label: 'Tools' });
+  }
+  tabs.push({ id: 'import', label: 'Import/Export' });
+  tabs.push({ id: 'api-keys', label: 'API Keys' });
+  var tabHtml = '<div class="sub-tabs">';
   tabs.forEach(function(t) {
-    var active = t.id === settingsSubView ? ' style="color:var(--color-primary);border-bottom-color:var(--color-primary);font-weight:600"' : '';
-    tabHtml += '<button class="pure-button" style="border:none;border-radius:0;background:none;padding:0.5rem 1rem;cursor:pointer;color:var(--color-muted);border-bottom:2px solid transparent;font-size:0.875rem"' + active + ' onclick="switchSettingsTab(\'' + t.id + '\')">' + t.label + '</button>';
+    var active = t.id === settingsSubView ? ' active' : '';
+    tabHtml += '<button class="sub-tab' + active + '" onclick="switchSettingsTab(\'' + t.id + '\')">' + t.label + '</button>';
   });
   tabHtml += '</div>';
   container.innerHTML = tabHtml + '<div id="settings-sub-container"></div>';
@@ -33,6 +41,7 @@ async function renderSettings(container) {
     case 'navbars': renderNavbars(document.getElementById('settings-sub-container')); break;
     case 'categories': renderCategories(document.getElementById('settings-sub-container')); break;
     case 'tags': renderTags(document.getElementById('settings-sub-container')); break;
+    case 'tools': renderSettingsTools(document.getElementById('settings-sub-container')); break;
     case 'import': renderImportExport(document.getElementById('settings-sub-container')); break;
     case 'api-keys': renderAPIKeys(document.getElementById('settings-sub-container')); break;
   }
@@ -100,6 +109,31 @@ async function renderSettingsGeneral(container) {
     '</div>' +
 
     '<button class="pure-button pure-button-primary" onclick="saveSettings()">Save Settings</button></div>';
+}
+
+async function renderSettingsTools(container) {
+  var data = await apiFetch(AdminPath + 'api/plugins');
+  var plugins = data.plugins || [];
+
+  var html = '<div class="view-header"><h2>Admin Tools</h2></div>';
+  var hasTools = false;
+
+  plugins.forEach(function(p) {
+    if (p.error || p.enabled === false) return;
+    if (!p.capabilities || !p.capabilities.admin_tools) return;
+    hasTools = true;
+    p.capabilities.admin_tools.forEach(function(t) {
+      html += '<div class="card" style="display:flex;align-items:center;justify-content:space-between;padding:0.75rem 1rem">' +
+        '<div><strong>' + esc(t.label) + '</strong><br><span style="font-size:0.8rem;color:var(--color-muted)">' + esc(p.name) + '</span></div>' +
+        '<button class="pure-button btn-sm" onclick="openAdminTool(\'' + esc(p.id) + '\',\'' + esc(t.id) + '\',\'' + esc(t.label) + '\')">Open</button></div>';
+    });
+  });
+
+  if (!hasTools) {
+    html += '<div class="card"><div class="empty-state">No admin tools available.</div></div>';
+  }
+
+  container.innerHTML = html;
 }
 
 async function renderTheme(container) {

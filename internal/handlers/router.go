@@ -49,6 +49,10 @@ func (h *Handler) SetPluginEngine(pe *plugin.Engine) {
 	h.plugins = pe
 }
 
+func (h *Handler) PluginEngine() *plugin.Engine {
+	return h.plugins
+}
+
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	rawPath := r.URL.Path
 

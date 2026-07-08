@@ -149,7 +149,7 @@ func main() {
 		}
 	}
 
-	if err := cmd.Serve(cfg, db); err != nil {
+	if err := cmd.Serve(cfg, db, version); err != nil {
 		fx.Fprintln(os.Stderr, "{danger}Error:{reset} {}", err)
 		os.Exit(1)
 	}

@@ -291,11 +291,11 @@ func newTestFixtureWithContentAudit(t *testing.T) *testFixture {
 		t.Fatalf("creating plugin engine: %s", err)
 	}
 
-	src, err := os.ReadFile("../../plugins/content-audit.tengo")
+	src, err := os.ReadFile("../../plugins/net.grimdork.content-audit/main.tengo")
 	if err != nil {
-		t.Fatalf("reading content-audit.tengo: %s", err)
+		t.Fatalf("reading content-audit main.tengo: %s", err)
 	}
-	if err := pe.RegisterPlugin("content-audit", src); err != nil {
+	if err := pe.RegisterPlugin("net.grimdork.content-audit", src); err != nil {
 		t.Fatalf("registering content-audit: %s", err)
 	}
 
@@ -308,7 +308,7 @@ func TestInvokeContentAuditViaHandler(t *testing.T) {
 	token := f.login(t)
 
 	body := `{"args":{"capability":"admin_tools","method":"page","tool_id":"content-audit"}}`
-	w := f.request(t, "POST", "/_admin/api/plugins/content-audit", body, token)
+	w := f.request(t, "POST", "/_admin/api/plugins/net.grimdork.content-audit", body, token)
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
@@ -337,5 +337,135 @@ func TestInvokeContentAuditViaHandler(t *testing.T) {
 	}
 	if !strings.HasPrefix(js, "document.getElementById") {
 		t.Fatalf("expected JS starting with getElementById, got: %s", js)
+	}
+}
+
+func TestDisablePlugin(t *testing.T) {
+	f := newTestFixtureWithPlugins(t)
+	token := f.login(t)
+
+	w := f.request(t, "POST", "/_admin/api/plugins/test-plugin/disable", "", token)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// Verify plugin shows as disabled in list
+	w = f.request(t, "GET", "/_admin/api/plugins", "", token)
+	var resp struct {
+		Plugins []plugin.PluginMeta `json:"plugins"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal error: %s", err)
+	}
+	if len(resp.Plugins) != 1 {
+		t.Fatalf("expected 1 plugin, got %d", len(resp.Plugins))
+	}
+	if resp.Plugins[0].Enabled {
+		t.Fatal("expected plugin to show as disabled")
+	}
+
+	// Invoking a disabled plugin should fail
+	w = f.request(t, "POST", "/_admin/api/plugins/test-plugin", `{"args":{"capability":"editor_buttons","button_id":"btn1"}}`, token)
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500 for disabled plugin, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestEnablePlugin(t *testing.T) {
+	f := newTestFixtureWithPlugins(t)
+	token := f.login(t)
+
+	// First disable
+	f.request(t, "POST", "/_admin/api/plugins/test-plugin/disable", "", token)
+
+	// Then enable
+	w := f.request(t, "POST", "/_admin/api/plugins/test-plugin/enable", "", token)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// Verify plugin shows as enabled in list
+	w = f.request(t, "GET", "/_admin/api/plugins", "", token)
+	var resp struct {
+		Plugins []plugin.PluginMeta `json:"plugins"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal error: %s", err)
+	}
+	if len(resp.Plugins) != 1 {
+		t.Fatalf("expected 1 plugin, got %d", len(resp.Plugins))
+	}
+	if !resp.Plugins[0].Enabled {
+		t.Fatal("expected plugin to show as enabled")
+	}
+
+	// Invoking should work again
+	w = f.request(t, "POST", "/_admin/api/plugins/test-plugin", `{"args":{"capability":"editor_buttons","button_id":"btn1","selection":"selected text"}}`, token)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestDisablePluginNotFound(t *testing.T) {
+	f := newTestFixtureWithPlugins(t)
+	token := f.login(t)
+
+	w := f.request(t, "POST", "/_admin/api/plugins/nope/disable", "", token)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestDisablePluginPermissionDenied(t *testing.T) {
+	f := newTestFixtureWithPlugins(t)
+	_, token := f.loginAs(t, "author@test.com", "pass", "author")
+
+	w := f.request(t, "POST", "/_admin/api/plugins/test-plugin/disable", "", token)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("expected 403, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestEnablePluginPermissionDenied(t *testing.T) {
+	f := newTestFixtureWithPlugins(t)
+	_, token := f.loginAs(t, "author@test.com", "pass", "author")
+
+	w := f.request(t, "POST", "/_admin/api/plugins/test-plugin/enable", "", token)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("expected 403, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestListPluginsShowsEnabledStatus(t *testing.T) {
+	f := newTestFixtureWithPlugins(t)
+	token := f.login(t)
+
+	// Disable one plugin, add another
+	pe := f.handler.PluginEngine()
+	pe.RegisterPlugin("extra", []byte(`plugin_name := "Extra"`))
+	f.request(t, "POST", "/_admin/api/plugins/test-plugin/disable", "", token)
+
+	w := f.request(t, "GET", "/_admin/api/plugins", "", token)
+	var resp struct {
+		Plugins []plugin.PluginMeta `json:"plugins"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal error: %s", err)
+	}
+
+	enabledCount := 0
+	disabledCount := 0
+	for _, p := range resp.Plugins {
+		if p.Enabled {
+			enabledCount++
+		} else {
+			disabledCount++
+		}
+	}
+	if enabledCount != 1 {
+		t.Fatalf("expected 1 enabled plugin, got %d", enabledCount)
+	}
+	if disabledCount != 1 {
+		t.Fatalf("expected 1 disabled plugin, got %d", disabledCount)
 	}
 }

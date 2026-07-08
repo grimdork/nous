@@ -76,6 +76,58 @@ func dbModule(db *database.DB, cfg *config.Config) map[string]tengo.Object {
 			}
 			return obj, nil
 		}},
+		"insert": &tengo.BuiltinFunction{Value: func(args ...tengo.Object) (tengo.Object, error) {
+			if len(args) < 2 {
+				return nil, tengo.ErrInvalidArgumentType{Name: "args", Expected: "table_name, data", Found: fmt.Sprintf("%d args", len(args))}
+			}
+			tableName, ok := args[0].(*tengo.String)
+			if !ok {
+				return nil, tengo.ErrInvalidArgumentType{Name: "table_name", Expected: "string", Found: args[0].TypeName()}
+			}
+			data, ok := args[1].(*tengo.Map)
+			if !ok {
+				return nil, tengo.ErrInvalidArgumentType{Name: "data", Expected: "map", Found: args[1].TypeName()}
+			}
+
+			if len(data.Value) == 0 {
+				return &tengo.Error{Value: &tengo.String{Value: "no data to insert"}}, nil
+			}
+
+			cols := make([]string, 0, len(data.Value))
+			vals := make([]interface{}, 0, len(data.Value))
+			for k, v := range data.Value {
+				cols = append(cols, k)
+				vals = append(vals, tengo.ToInterface(v))
+			}
+
+			placeholders := make([]string, len(cols))
+			for i := range placeholders {
+				placeholders[i] = "?"
+			}
+
+			colStr := commaJoin(cols)
+			phStr := commaJoin(placeholders)
+			sqlStr := fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)", tableName.Value, colStr, phStr)
+
+			var id int64
+			if db.Driver == "postgres" {
+				insertSQL := sqlStr + " RETURNING id"
+				err := db.QueryRowQ(insertSQL, vals...).Scan(&id)
+				if err != nil {
+					return &tengo.Error{Value: &tengo.String{Value: err.Error()}}, nil
+				}
+			} else {
+				res, err := db.ExecQ(sqlStr, vals...)
+				if err != nil {
+					return &tengo.Error{Value: &tengo.String{Value: err.Error()}}, nil
+				}
+				id, err = res.LastInsertId()
+				if err != nil {
+					return &tengo.Error{Value: &tengo.String{Value: err.Error()}}, nil
+				}
+			}
+			return &tengo.Int{Value: id}, nil
+		}},
 	}
 }
 

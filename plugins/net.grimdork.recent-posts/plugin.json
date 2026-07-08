@@ -1,0 +1,8 @@
+{
+  "id": "net.grimdork.recent-posts",
+  "name": "Recent Posts",
+  "author": "Nous CMS",
+  "version": "1.0.0",
+  "api_version": "0.5.1",
+  "description": "Sidebar widget showing the 5 most recent published pages"
+}

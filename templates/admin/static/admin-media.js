@@ -1,7 +1,7 @@
 async function renderMedia(container) {
-  var tabHtml = '<div style="display:flex;gap:0;margin-bottom:1rem;border-bottom:2px solid var(--color-border)">' +
-    '<button class="pure-button" style="border:none;border-radius:0;background:none;padding:0.5rem 1rem;cursor:pointer;color:' + (mediaSubView === 'files' ? 'var(--color-primary);border-bottom:2px solid var(--color-primary);font-weight:600' : 'var(--color-muted);border-bottom:2px solid transparent') + ';font-size:0.875rem" onclick="switchMediaTab(\'files\')">Files</button>' +
-    '<button class="pure-button" style="border:none;border-radius:0;background:none;padding:0.5rem 1rem;cursor:pointer;color:' + (mediaSubView === 'collections' ? 'var(--color-primary);border-bottom:2px solid var(--color-primary);font-weight:600' : 'var(--color-muted);border-bottom:2px solid transparent') + ';font-size:0.875rem" onclick="switchMediaTab(\'collections\')">Collections</button>' +
+  var tabHtml = '<div class="sub-tabs">' +
+    '<button class="sub-tab' + (mediaSubView === 'files' ? ' active' : '') + '" onclick="switchMediaTab(\'files\')">Files</button>' +
+    '<button class="sub-tab' + (mediaSubView === 'collections' ? ' active' : '') + '" onclick="switchMediaTab(\'collections\')">Collections</button>' +
     '</div>';
 
   container.innerHTML = tabHtml + '<div id="media-sub-container"></div>';
