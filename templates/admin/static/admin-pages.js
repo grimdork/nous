@@ -14,6 +14,7 @@
   PluginOutput.blotName = 'plugin-output';
   PluginOutput.tagName = 'DIV';
   PluginOutput.className = 'ql-plugin-output';
+  PluginOutput.scope = Embed.scope || 1;
   PluginOutput.create = function(value) {
     var node = document.createElement('div');
     node.className = 'ql-plugin-output';
@@ -807,11 +808,16 @@ async function invokePluginEditorButton(pluginId, buttonId) {
   // selection, then inserts the plugin's HTML as an atomic embed blot.
   // This bypasses Quill's clipboard pipeline entirely so the markup is
   // never sanitised or stripped.
-  var Delta = Quill.import('delta');
-  var delta = new Delta();
-  delta.retain(idx);
-  if (len > 0) delta.delete(len);
-  delta.insert({ 'plugin-output': html });
-  editor.updateContents(delta, 'api');
-  editor.setSelection(idx + 1, 0);
+  try {
+    var Delta = Quill.import('delta');
+    var delta = new Delta();
+    delta.retain(idx);
+    if (len > 0) delta.delete(len);
+    delta.insert({ 'plugin-output': html });
+    editor.updateContents(delta, 'api');
+    editor.setSelection(idx + 1, 0);
+  } catch(e) {
+    console.error('plugin insert error:', e);
+    showToast('Plugin insert failed: ' + e.message);
+  }
 }
