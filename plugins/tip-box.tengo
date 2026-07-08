@@ -23,7 +23,7 @@ if action == "invoke" && args.capability == "editor_buttons" {
 		if args.selection != "" {
 			body = "<strong>Tip:</strong> " + args.selection
 		}
-		tipHtml := "<div class=\"tip-box\" style=\"padding:1em;border-left:4px solid #4a90d9;background:#f0f7ff;margin:1em 0;border-radius:4px\">" + body + "</div>"
+		tipHtml := "<div class=\"tip-box\" style=\"padding:1em;border-left:4px solid #1976d2;background:#e3f2fd;color:#1a3a5c;margin:1em 0;border-radius:4px\">" + body + "</div>"
 		result = {html: tipHtml}
 	}
 }
