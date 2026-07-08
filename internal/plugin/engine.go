@@ -253,6 +253,25 @@ func (e *Engine) LoadDir(id string) error {
 	meta.Description = manifest.Description
 	meta.Enabled = !e.disabled[id]
 
+	// Load extra files from plugin directory as __files__ global
+	files := make(map[string]interface{})
+	entries, err := os.ReadDir(dir)
+	if err == nil {
+		for _, entry := range entries {
+			name := entry.Name()
+			if name == "plugin.json" || name == "main.tengo" || entry.IsDir() {
+				continue
+			}
+			data, err := os.ReadFile(filepath.Join(dir, name))
+			if err == nil {
+				files[name] = string(data)
+			}
+		}
+	}
+	if len(files) > 0 {
+		compiled.Set("__files__", files)
+	}
+
 	e.mu.Lock()
 	e.plugins[id] = &PluginInstance{Meta: *meta, Compiled: compiled}
 	e.mu.Unlock()
@@ -317,6 +336,9 @@ func (e *Engine) compilePlugin(id string, src []byte) (*PluginMeta, *tengo.Compi
 		return nil, nil, err
 	}
 	if err := script.Add("args", map[string]interface{}{}); err != nil {
+		return nil, nil, err
+	}
+	if err := script.Add("__files__", map[string]interface{}{}); err != nil {
 		return nil, nil, err
 	}
 

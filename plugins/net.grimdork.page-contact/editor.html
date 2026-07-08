@@ -1,0 +1,30 @@
+<h4 style="margin:0 0 0.75rem">Contact Form</h4>
+<p style="font-size:0.8125rem;color:var(--color-muted);margin-bottom:1rem">Configure the form fields below. The form will be appended to your page content when published.</p>
+<div id="cfg-form-builder" data-config="{{CONFIG}}">
+<div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem">
+<div class="form-group" style="flex:1;min-width:150px"><label>Layout</label>
+<select id="cfg-layout" class="pure-input-1" onchange="syncContactConfig()">
+<option value="stacked">Top to bottom</option>
+<option value="two-column">Two columns</option>
+</select></div>
+<div class="form-group" style="flex:1;min-width:150px"><label>Label position</label>
+<select id="cfg-label-pos" class="pure-input-1" onchange="syncContactConfig()">
+<option value="above">Above fields</option>
+<option value="left-right">Left of fields</option>
+<option value="none">No labels</option>
+</select></div>
+</div>
+<div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem">
+<div class="form-group" style="flex:1;min-width:150px"><label>Submit button</label>
+<input id="cfg-submit" class="pure-input-1" value="Send Message" onchange="syncContactConfig()"></div>
+<div class="form-group" style="flex:1;min-width:150px"><label>Success message</label>
+<textarea id="cfg-success" class="pure-input-1" rows="2" onchange="syncContactConfig()">Thank you for your message. We will get back to you shortly.</textarea></div>
+<div class="form-group" style="flex:1;min-width:150px"><label>Notify user</label>
+<select id="cfg-recipient" class="pure-input-1" onchange="syncContactConfig()">
+<option value="0">No specific user</option>
+{{USERS}}
+</select></div>
+</div>
+<h5 style="margin:0 0 0.5rem">Fields <button class="pure-button btn-sm" onclick="addContactField()" style="margin-left:0.5rem">+ Add Field</button></h5>
+<div id="cfg-fields-list"></div>
+</div>

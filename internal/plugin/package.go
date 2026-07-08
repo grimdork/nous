@@ -74,20 +74,38 @@ func (e *Engine) PackagePlugin(srcDir, outputDir string, opts *PackageOpts) (*Pa
 
 	dirPrefix := id + "/"
 
+	// Walk the source directory and add all files
+	filepath.Walk(srcDir, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(srcDir, path)
+		if err != nil {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil
+		}
+		f, err := zw.Create(dirPrefix + rel)
+		if err != nil {
+			return nil
+		}
+		f.Write(data)
+		return nil
+	})
+
+	// Overwrite plugin.json with the updated manifest (last entry wins)
+	mfJSON, err = json.MarshalIndent(manifest, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("marshalling manifest: %w", err)
+	}
 	f, err := zw.Create(dirPrefix + "plugin.json")
 	if err != nil {
 		return nil, fmt.Errorf("creating plugin.json in zip: %w", err)
 	}
 	if _, err := f.Write(mfJSON); err != nil {
 		return nil, fmt.Errorf("writing plugin.json: %w", err)
-	}
-
-	f, err = zw.Create(dirPrefix + "main.tengo")
-	if err != nil {
-		return nil, fmt.Errorf("creating main.tengo in zip: %w", err)
-	}
-	if _, err := f.Write(src); err != nil {
-		return nil, fmt.Errorf("writing main.tengo: %w", err)
 	}
 
 	if err := zw.Close(); err != nil {

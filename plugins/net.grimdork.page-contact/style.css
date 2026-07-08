@@ -1,0 +1,13 @@
+.nous-contact-form input,
+.nous-contact-form textarea,
+.nous-contact-form select {
+  box-sizing: border-box;
+}
+.nous-contact-form .ncf-row {
+  break-inside: avoid;
+}
+@media (max-width: 600px) {
+  .nous-contact-form .ncf-row {
+    flex-direction: column;
+  }
+}

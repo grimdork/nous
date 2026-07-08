@@ -17,8 +17,6 @@ plugin_handlers := [{method: "POST", path: "/submit", summary: "Receive contact 
 
 result := {}
 
-// ── Default config as JSON string ──────────────────────────
-
 default_config := "{\"layout\":\"stacked\",\"label_position\":\"above\",\"submit_text\":\"Send Message\",\"success_message\":\"Thank you for your message. We will get back to you shortly.\",\"recipient_user_id\":0,\"fields\":[{\"key\":\"name\",\"type\":\"text\",\"label\":\"Your Name\",\"placeholder\":\"\",\"required\":true},{\"key\":\"email\",\"type\":\"email\",\"label\":\"Your Email\",\"placeholder\":\"you@example.com\",\"required\":true},{\"key\":\"subject\",\"type\":\"text\",\"label\":\"Subject\",\"placeholder\":\"\",\"required\":true},{\"key\":\"message\",\"type\":\"textarea\",\"label\":\"Message\",\"placeholder\":\"Write your message here...\",\"required\":true}]}"
 
 // ── Invoke dispatch ────────────────────────────────────────
@@ -32,115 +30,19 @@ if action == "invoke" && args.capability == "page_types" {
         if cfg == "" { cfg = {} }
         cfg_json := util.json_encode(cfg)
 
-        html := "<h4 style=\"margin:0 0 0.75rem\">Contact Form</h4>"
-        html += "<p style=\"font-size:0.8125rem;color:var(--color-muted);margin-bottom:1rem\">Configure the form fields below. The form will be appended to your page content when published.</p>"
-        html += "<div id=\"cfg-form-builder\" data-config='" + text.replace(text.replace(cfg_json, "&", "&amp;"), "'", "&#39;") + "'>"
-
-        html += "<div style=\"display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem\">"
-        html += "<div class=\"form-group\" style=\"flex:1;min-width:150px\"><label>Layout</label>"
-        html += "<select id=\"cfg-layout\" class=\"pure-input-1\" onchange=\"syncContactConfig()\">"
-        html += "<option value=\"stacked\">Top to bottom</option>"
-        html += "<option value=\"two-column\">Two columns</option>"
-        html += "</select></div>"
-        html += "<div class=\"form-group\" style=\"flex:1;min-width:150px\"><label>Label position</label>"
-        html += "<select id=\"cfg-label-pos\" class=\"pure-input-1\" onchange=\"syncContactConfig()\">"
-        html += "<option value=\"above\">Above fields</option>"
-        html += "<option value=\"left-right\">Left of fields</option>"
-        html += "<option value=\"none\">No labels</option>"
-        html += "</select></div>"
-        html += "</div>"
-
-        html += "<div style=\"display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem\">"
-        html += "<div class=\"form-group\" style=\"flex:1;min-width:150px\"><label>Submit button</label>"
-        html += "<input id=\"cfg-submit\" class=\"pure-input-1\" value=\"Send Message\" onchange=\"syncContactConfig()\"></div>"
-        html += "<div class=\"form-group\" style=\"flex:1;min-width:150px\"><label>Success message</label>"
-        html += "<textarea id=\"cfg-success\" class=\"pure-input-1\" rows=\"2\" onchange=\"syncContactConfig()\">Thank you for your message. We will get back to you shortly.</textarea></div>"
-        html += "<div class=\"form-group\" style=\"flex:1;min-width:150px\"><label>Notify user</label>"
-        html += "<select id=\"cfg-recipient\" class=\"pure-input-1\" onchange=\"syncContactConfig()\">"
-        html += "<option value=\"0\">No specific user</option>"
+        users_html := ""
         users := db.query("SELECT id, display_name, email FROM users ORDER BY display_name")
         for u in users {
             n := u.display_name || u.email
             en := text.replace(text.replace(n, "&", "&amp;"), "<", "&lt;")
-            html += "<option value=\"" + string(u.id) + "\">" + en + "</option>"
+            users_html += "<option value=\"" + string(u.id) + "\">" + en + "</option>"
         }
-        html += "</select></div>"
-        html += "</div>"
 
-        html += "<h5 style=\"margin:0 0 0.5rem\">Fields <button class=\"pure-button btn-sm\" onclick=\"addContactField()\" style=\"margin-left:0.5rem\">+ Add Field</button></h5>"
-        html += "<div id=\"cfg-fields-list\"></div>"
-        html += "</div>"
+        html := __files__["editor.html"] || ""
+        html = text.replace(html, "{{CONFIG}}", text.replace(text.replace(cfg_json, "&", "&amp;"), "'", "&#39;"))
+        html = text.replace(html, "{{USERS}}", users_html)
 
-        js := "var _contactCfg={};"
-        js += "function syncContactConfig(){"
-        js += "var metaInput=document.getElementById('page-meta');if(!metaInput)return;"
-        js += "var fields=(_contactCfg.fields||defaultContactFields());"
-        js += "var cfg={layout:document.getElementById('cfg-layout').value,label_position:document.getElementById('cfg-label-pos').value,submit_text:document.getElementById('cfg-submit').value,success_message:document.getElementById('cfg-success').value,recipient_user_id:parseInt(document.getElementById('cfg-recipient').value)||0,fields:fields};"
-        js += "metaInput.value=JSON.stringify(cfg);"
-        js += "}\n"
-
-        js += "function defaultContactFields(){"
-        js += "return [{key:'name',type:'text',label:'Your Name',placeholder:'',required:true},{key:'email',type:'email',label:'Your Email',placeholder:'you@example.com',required:true},{key:'subject',type:'text',label:'Subject',placeholder:'',required:true},{key:'message',type:'textarea',label:'Message',placeholder:'Write your message here...',required:true}];"
-        js += "}\n"
-
-        js += "function renderContactFields(fields){"
-        js += "_contactCfg.fields=fields;"
-        js += "syncContactConfig();"
-        js += "var c=document.getElementById('cfg-fields-list');if(!c)return;"
-        js += "var h='';"
-        js += "fields.forEach(function(f,i){"
-        js += "h+='<div style=\"display:flex;gap:0.375rem;align-items:center;margin-bottom:0.375rem;padding:0.375rem;background:var(--color-bg);border-radius:4px\">';"
-        js += "h+='<input class=\"pure-input-1\" style=\"max-width:80px;font-size:0.75rem\" value=\"'+esc(f.key)+'\" placeholder=\"Key\" onchange=\"_contactCfg.fields['+i+'].key=this.value;syncContactConfig()\">';"
-        js += "h+='<select style=\"font-size:0.75rem;max-width:90px\" onchange=\"changeFieldType('+i+',this.value)\">';"
-        js += "['text','email','tel','textarea','select'].forEach(function(t){h+='<option value=\"'+t+'\"'+(t===f.type?' selected':'')+'>'+t+'</option>'});"
-        js += "h+='</select>';"
-        js += "h+='<input class=\"pure-input-1\" style=\"flex:1;font-size:0.75rem\" value=\"'+esc(f.label)+'\" placeholder=\"Label\" onchange=\"_contactCfg.fields['+i+'].label=this.value;syncContactConfig()\">';"
-        js += "h+='<input class=\"pure-input-1\" style=\"max-width:100px;font-size:0.75rem\" value=\"'+esc(f.placeholder||'')+'\" placeholder=\"Placeholder\" onchange=\"_contactCfg.fields['+i+'].placeholder=this.value;syncContactConfig()\">';"
-        js += "h+='<label style=\"font-size:0.75rem;white-space:nowrap\"><input type=\"checkbox\"'+(f.required?' checked':'')+' onchange=\"_contactCfg.fields['+i+'].required=this.checked;syncContactConfig()\"> Req</label>';"
-        js += "h+='<button class=\"pure-button btn-sm\" onclick=\"editFieldOptions('+i+')\"'+(f.type==='select'?'':' style=\"display:none\"')+' id=\"opt-btn-'+i+'\">Options</button>';"
-        js += "h+='<button class=\"pure-button btn-sm btn-danger\" onclick=\"removeContactField('+i+')\">\\u00d7</button>';"
-        js += "h+='</div>';"
-        js += "});"
-        js += "c.innerHTML=h;"
-        js += "}\n"
-
-        js += "function changeFieldType(i,t){"
-        js += "if(!_contactCfg.fields||!_contactCfg.fields[i])return;"
-        js += "_contactCfg.fields[i].type=t;"
-        js += "if(t!=='select')_contactCfg.fields[i].options=undefined;"
-        js += "renderContactFields(_contactCfg.fields);"
-        js += "}\n"
-
-        js += "function addContactField(){"
-        js += "if(!_contactCfg.fields)_contactCfg.fields=defaultContactFields();"
-        js += "_contactCfg.fields.push({key:'field'+(_contactCfg.fields.length+1),type:'text',label:'New Field',placeholder:'',required:false});"
-        js += "renderContactFields(_contactCfg.fields);"
-        js += "}\n"
-
-        js += "function removeContactField(i){"
-        js += "_contactCfg.fields.splice(i,1);"
-        js += "renderContactFields(_contactCfg.fields);"
-        js += "}\n"
-
-        js += "function editFieldOptions(i){"
-        js += "var f=_contactCfg.fields[i];if(!f||f.type!=='select')return;"
-        js += "var cur=(f.options||[]).join('\\n');"
-        js += "var val=prompt('Enter options, one per line:',cur);"
-        js += "if(val!==null){_contactCfg.fields[i].options=val.split('\\n').map(function(s){return s.trim();}).filter(Boolean);renderContactFields(_contactCfg.fields);}"
-        js += "}\n"
-
-        // Load existing config
-        js += "try{var cfgData=document.getElementById('cfg-form-builder').dataset.config;"
-        js += "if(cfgData&&cfgData!=='{}'){"
-        js += "var cfg=JSON.parse(cfgData);"
-        js += "document.getElementById('cfg-layout').value=cfg.layout||'stacked';"
-        js += "document.getElementById('cfg-label-pos').value=cfg.label_position||'above';"
-        js += "document.getElementById('cfg-submit').value=cfg.submit_text||'Send Message';"
-        js += "document.getElementById('cfg-success').value=cfg.success_message||'';"
-        js += "document.getElementById('cfg-recipient').value=cfg.recipient_user_id||0;"
-        js += "renderContactFields(cfg.fields||defaultContactFields());"
-        js += "}else{renderContactFields(defaultContactFields());}"
-        js += "}catch(e){renderContactFields(defaultContactFields());}"
+        js := __files__["editor.js"] || ""
 
         result = {html: html, js: js}
     }
@@ -234,9 +136,11 @@ if action == "invoke" && args.capability == "page_types" {
         form_html += "<div style=\"margin-top:1rem\"><button type=\"submit\" class=\"pure-button pure-button-primary\">" + sl + "</button></div>"
         form_html += "</form>"
 
-        css := "<style>.nous-contact-form input,.nous-contact-form textarea,.nous-contact-form select{box-sizing:border-box}.nous-contact-form .ncf-row{break-inside:avoid}@media(max-width:600px){.nous-contact-form .ncf-row{flex-direction:column}}</style>"
+        css := __files__["style.css"] || ""
+        style_tag := ""
+        if css != "" { style_tag = "<style>" + css + "</style>" }
 
-        result = {content: content + "\n" + css + form_html}
+        result = {content: content + "\n" + style_tag + form_html}
     }
 }
 
@@ -248,7 +152,6 @@ if action == "invoke" && args.capability == "handler" && args.path == "/submit" 
     pid := form.page_id || 0
     sender_ip := args.sender_ip || ""
 
-    // Load config from page meta
     cfg_json := default_config
     rows := db.query("SELECT meta FROM pages WHERE id = ? AND site_id = ?", [pid, sid])
     for row in rows {
@@ -259,7 +162,6 @@ if action == "invoke" && args.capability == "handler" && args.path == "/submit" 
     success_msg := cfg.success_message || "Thank you for your message."
     recipient_id := cfg.recipient_user_id || 0
 
-    // Validate required fields
     errors := {}
     for f in fields {
         val := form[f.key] || ""

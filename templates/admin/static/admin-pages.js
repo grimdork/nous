@@ -310,8 +310,8 @@ function showPageForm(id, page) {
     loadPluginEditorButtons();
   }
 
-  loadPluginPageTypes();
-  loadPluginEditorExtra(page);
+  loadPluginPageTypes(page.type);
+  loadPluginEditorExtra();
 
   apiFetch(AdminPath + 'api/categories').then(function(catsData) {
     var cats = catsData.categories || [];
@@ -375,9 +375,11 @@ function selectPageType(type) {
   } else if (type.indexOf('plugin:') === 0) {
     if (editorSection) editorSection.style.display = '';
     if (label) label.textContent = 'Content';
+    loadPluginEditorExtra();
   } else {
     if (editorSection) editorSection.style.display = '';
     if (label) label.textContent = 'Content';
+    hidePluginEditorExtra();
   }
 
   // Init Quill if not yet done and editor is visible
@@ -752,9 +754,8 @@ async function loadPluginEditorButtons() {
   }
 }
 
-async function loadPluginPageTypes() {
+async function loadPluginPageTypes(currentType) {
   try {
-    // Find the type-card row (first container with .type-card children)
     var firstCard = document.querySelector('.type-card');
     if (!firstCard) return;
     var container = firstCard.parentNode;
@@ -766,13 +767,18 @@ async function loadPluginPageTypes() {
       if (!p.capabilities || !p.capabilities.page_types) return;
       if (p.capabilities.page_types.length === 0) return;
       p.capabilities.page_types.forEach(function(pt) {
+        var fullType = 'plugin:' + p.id + ':' + pt.id;
         var card = document.createElement('div');
         card.className = 'type-card';
-        card.dataset.type = 'plugin:' + p.id + ':' + pt.id;
+        card.dataset.type = fullType;
         card.onclick = function() { selectPageType(this.dataset.type); };
         card.innerHTML = '<div style="font-size:1.5rem;margin-bottom:0.25rem">🧩</div>' +
           '<div style="font-size:0.8125rem;font-weight:600">' + esc(pt.label) + '</div>';
         container.appendChild(card);
+
+        if (currentType === fullType) {
+          selectPageType(fullType);
+        }
       });
     });
   } catch(e) {
@@ -830,8 +836,9 @@ async function invokePluginEditorButton(pluginId, buttonId) {
   }
 }
 
-async function loadPluginEditorExtra(page) {
-  var type = page.type || '';
+async function loadPluginEditorExtra() {
+  var typeEl = document.getElementById('page-selected-type');
+  var type = typeEl ? typeEl.value : '';
   if (type.indexOf('plugin:') !== 0) return;
 
   var parts = type.split(':');
@@ -842,6 +849,9 @@ async function loadPluginEditorExtra(page) {
   var metaInput = document.getElementById('page-meta');
   var container = document.getElementById('plugin-editor-extra');
   if (!container || !metaInput) return;
+
+  var pageIdEl = document.getElementById('page-id');
+  var pageId = pageIdEl ? parseInt(pageIdEl.value) || 0 : 0;
 
   var config = {};
   try { config = JSON.parse(metaInput.value || '{}'); } catch(e) {}
@@ -855,7 +865,7 @@ async function loadPluginEditorExtra(page) {
           method: 'editor_extra',
           type_id: typeId,
           site_id: currentSiteId,
-          page_id: page.id || 0,
+          page_id: pageId,
           config: config,
         }
       })
@@ -875,4 +885,9 @@ async function loadPluginEditorExtra(page) {
   } catch(e) {
     console.error('Plugin editor extra error:', e);
   }
+}
+
+function hidePluginEditorExtra() {
+  var container = document.getElementById('plugin-editor-extra');
+  if (container) { container.style.display = 'none'; container.innerHTML = ''; }
 }
