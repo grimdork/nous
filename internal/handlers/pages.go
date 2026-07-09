@@ -17,7 +17,7 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 	case "GET":
 		if idStr != "" {
 			id, _ := strconv.ParseInt(idStr, 10, 64)
-			page, err := h.db.GetPage(id)
+			page, err := h.db.GetPage(siteID, id)
 			if err != nil {
 				notFound(w, "Page")
 				return
@@ -195,7 +195,7 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 		body.Page.ID = id
 		body.Page.SiteID = siteID
 
-		existing, err := h.db.GetPage(id)
+		existing, err := h.db.GetPage(siteID, id)
 		if err != nil {
 			notFound(w, "Page")
 			return
@@ -302,7 +302,7 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 		if !decodeJSON(w, r, &patchBody) {
 			return
 		}
-		page, err := h.db.GetPage(id)
+		page, err := h.db.GetPage(siteID, id)
 		if err != nil {
 			notFound(w, "Page")
 			return
@@ -367,7 +367,7 @@ func (h *Handler) handlePages(w http.ResponseWriter, r *http.Request, idStr stri
 		if !ok {
 			return
 		}
-		page, err := h.db.GetPage(id)
+		page, err := h.db.GetPage(siteID, id)
 		if err != nil {
 			notFound(w, "Page")
 			return

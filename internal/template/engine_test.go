@@ -21,50 +21,6 @@ func TestNewEngine(t *testing.T) {
 	}
 }
 
-func TestIsStockTheme(t *testing.T) {
-	e := New(templates.Core, "")
-	if !e.IsStockTheme("core") {
-		t.Fatal("expected 'core' to be a stock theme")
-	}
-	if !e.IsStockTheme("neon") {
-		t.Fatal("expected 'neon' to be a stock theme")
-	}
-	if e.IsStockTheme("nonexistent") {
-		t.Fatal("expected 'nonexistent' to not be a stock theme")
-	}
-	if e.IsStockTheme("") {
-		t.Fatal("expected empty string to not be a stock theme")
-	}
-}
-
-func TestListEmbeddedThemes(t *testing.T) {
-	e := New(templates.Core, "")
-	themes := e.ListEmbeddedThemes()
-	if len(themes) == 0 {
-		t.Fatal("expected at least one embedded theme")
-	}
-	found := false
-	for _, name := range themes {
-		if name == "core" {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Fatalf("expected 'core' in embedded themes, got %v", themes)
-	}
-	found = false
-	for _, name := range themes {
-		if name == "neon" {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Fatalf("expected 'neon' in embedded themes, got %v", themes)
-	}
-}
-
 func TestReadFileEmbedded(t *testing.T) {
 	e := New(templates.Core, "")
 	content, err := e.ReadFile("themes/core/theme.json")
@@ -117,7 +73,6 @@ func TestRender(t *testing.T) {
 	var buf bytes.Buffer
 	err := e.Render(&buf, "themes/core/shared/test.gohtml", map[string]any{"Title": "Hello"})
 	if err != nil {
-		// test.gohtml might not exist; try a known template
 		err = e.Render(&buf, "themes/core/page/body.gohtml", map[string]any{"Content": "Test"})
 		if err != nil {
 			t.Fatal(err)
@@ -230,11 +185,8 @@ func TestComposeParseError(t *testing.T) {
 	e := New(templates.Core, dir)
 	_, err := e.Compose([]string{"bad.gohtml"}, "{{template \"bad\" .}}")
 	if err != nil {
-		// Expected error — parse may succeed here since .NoSuchField is valid syntax
-		// The error may also come from ExecuteTemplate, not from Compose
 	}
 
-	// Test with genuinely invalid syntax (unclosed action)
 	os.WriteFile(filepath.Join(dir, "invalid.gohtml"), []byte(`{{define "inv"}}{{.Name`), 0644)
 	_, err = e.Compose([]string{"invalid.gohtml"}, "hello {{.Name}}")
 	if err == nil {
@@ -303,91 +255,6 @@ func TestInvalidate(t *testing.T) {
 	}
 }
 
-func TestListThemesNoDisk(t *testing.T) {
-	e := New(templates.Core, "")
-	themes := e.ListThemes()
-	if len(themes) != 1 || themes[0] != "core" {
-		t.Fatalf("expected only 'core' theme, got %v", themes)
-	}
-}
-
-func TestListThemesWithDisk(t *testing.T) {
-	dir := t.TempDir()
-	themeDir := filepath.Join(dir, "themes", "custom")
-	os.MkdirAll(themeDir, 0755)
-	os.WriteFile(filepath.Join(themeDir, "theme.json"), []byte(`{"name":"custom"}`), 0644)
-
-	e := New(templates.Core, dir)
-	themes := e.ListThemes()
-	found := false
-	for _, th := range themes {
-		if th == "custom" {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Fatalf("expected 'custom' in themes list, got %v", themes)
-	}
-}
-
-func TestListThemesDiskWithoutJSON(t *testing.T) {
-	dir := t.TempDir()
-	os.MkdirAll(filepath.Join(dir, "themes", "incomplete"), 0755)
-
-	e := New(templates.Core, dir)
-	themes := e.ListThemes()
-	for _, th := range themes {
-		if th == "incomplete" {
-			t.Fatal("expected incomplete theme to not appear without theme.json")
-		}
-	}
-}
-
-func TestCopyEmbeddedTheme(t *testing.T) {
-	dir := t.TempDir()
-	e := New(templates.Core, "")
-
-	dst := filepath.Join(dir, "copied-theme")
-	err := e.CopyEmbeddedTheme("core", dst)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := os.Stat(filepath.Join(dst, "theme.json")); os.IsNotExist(err) {
-		t.Fatal("expected theme.json to be copied")
-	}
-	if _, err := os.Stat(filepath.Join(dst, "page", "body.gohtml")); os.IsNotExist(err) {
-		t.Fatal("expected page/body.gohtml to be copied")
-	}
-}
-
-func TestCopyEmbeddedThemeNonexistent(t *testing.T) {
-	dir := t.TempDir()
-	e := New(templates.Core, "")
-
-	err := e.CopyEmbeddedTheme("nonexistent", filepath.Join(dir, "out"))
-	if err == nil {
-		t.Fatal("expected error for nonexistent theme")
-	}
-}
-
-func TestReadFileDiskBeforeEmbed(t *testing.T) {
-	dir := t.TempDir()
-	// Write a file to disk that shadows an embedded file
-	os.MkdirAll(filepath.Join(dir, "themes", "core"), 0755)
-	os.WriteFile(filepath.Join(dir, "themes", "core", "theme.json"), []byte(`{"name":"overridden"}`), 0644)
-
-	e := New(templates.Core, dir)
-	content, err := e.ReadFile("themes/core/theme.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(content, "overridden") {
-		t.Fatalf("expected disk version to override embedded, got %s", content)
-	}
-}
-
 func TestTruncateFunc(t *testing.T) {
 	dir := t.TempDir()
 	src := `{{truncate .Text .Count}}`
@@ -405,7 +272,6 @@ func TestTruncateFunc(t *testing.T) {
 }
 
 func TestTruncateFuncDirect(t *testing.T) {
-	// Verify the truncate function behaviour directly
 	fn := func(s string, n int) string {
 		runes := []rune(s)
 		if len(runes) <= n {

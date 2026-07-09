@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"github.com/d5/tengo/v2"
+	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/config"
 	"github.com/grimdork/nous/internal/database"
-	"github.com/grimdork/nous/internal/models"
 )
 
 type EditorButton struct {
@@ -112,7 +112,6 @@ func NewEngine(cfg *config.Config, db *database.DB) (*Engine, error) {
 		stateFilePath: filepath.Join(dir, ".state.json"),
 	}
 
-	e.buildModules()
 	e.loadState()
 	return e, nil
 }
@@ -173,15 +172,6 @@ func (e *Engine) Enable(id string) error {
 	p.Meta.Enabled = true
 	e.saveState()
 	return nil
-}
-
-func (e *Engine) buildModules() {
-	e.mods = tengo.NewModuleMap()
-	e.mods.AddBuiltinModule("db", dbModule(e.db, e.cfg))
-	e.mods.AddBuiltinModule("log", logModule())
-	e.mods.AddBuiltinModule("util", utilModule())
-	e.mods.AddBuiltinModule("schema", schemaModule(e.db))
-	e.mods.AddBuiltinModule("text", textModule())
 }
 
 func (e *Engine) LoadAll() error {
@@ -328,7 +318,13 @@ func (e *Engine) RegisterPlugin(id string, src []byte) error {
 
 func (e *Engine) compilePlugin(id string, src []byte) (*PluginMeta, *tengo.Compiled, error) {
 	script := tengo.NewScript(src)
-	script.SetImports(e.mods)
+	mods := tengo.NewModuleMap()
+	mods.AddBuiltinModule("db", dbModule(e.db, e.cfg, id))
+	mods.AddBuiltinModule("log", logModule())
+	mods.AddBuiltinModule("util", utilModule())
+	mods.AddBuiltinModule("schema", schemaModule(e.db, id))
+	mods.AddBuiltinModule("text", textModule())
+	script.SetImports(mods)
 	script.SetMaxAllocs(-1)
 
 	// Add default globals so plugins can optionally use action/args dispatch
@@ -349,196 +345,13 @@ func (e *Engine) compilePlugin(id string, src []byte) (*PluginMeta, *tengo.Compi
 
 	// Run registration so the plugin can set up schemas and populate globals
 	if err := compiled.Set("action", "register"); err == nil {
-		_ = compiled.Run()
+		if err := compiled.Run(); err != nil {
+			fx.Flogln(os.Stderr, "plugin registration error: {}", err)
+		}
 	}
 
 	meta := e.readMeta(id, compiled)
 	return meta, compiled, nil
-}
-
-func (e *Engine) readMeta(id string, compiled *tengo.Compiled) *PluginMeta {
-	m := &PluginMeta{ID: id}
-
-	if v := compiled.Get("plugin_name"); v != nil {
-		m.Name = toString(v.Value())
-	}
-	if v := compiled.Get("plugin_author"); v != nil {
-		m.Author = toString(v.Value())
-	}
-	if v := compiled.Get("plugin_version"); v != nil {
-		m.Version = toString(v.Value())
-	}
-	if v := compiled.Get("plugin_api_version"); v != nil {
-		m.APIVersion = toString(v.Value())
-	}
-	if v := compiled.Get("plugin_description"); v != nil {
-		m.Description = toString(v.Value())
-	}
-
-	// Editor buttons
-	if v := compiled.Get("editor_buttons"); v != nil {
-		if arr, ok := v.Value().([]interface{}); ok {
-			for _, item := range arr {
-				if m2, ok := item.(map[string]interface{}); ok {
-					btn := EditorButton{
-						ID:    toString(m2["id"]),
-						Label: toString(m2["label"]),
-					}
-					if btn.ID != "" {
-						m.Capabilities.EditorButtons = append(m.Capabilities.EditorButtons, btn)
-					}
-				}
-			}
-		}
-	}
-
-	// Filters — sorted by Order
-	if v := compiled.Get("filters"); v != nil {
-		if arr, ok := v.Value().([]interface{}); ok {
-			for _, item := range arr {
-				if m2, ok := item.(map[string]interface{}); ok {
-					f := FilterDef{
-						Name:  toString(m2["name"]),
-						Stage: toString(m2["stage"]),
-						Order: toInt(m2["order"]),
-					}
-					if f.Name != "" {
-						m.Capabilities.Filters = append(m.Capabilities.Filters, f)
-					}
-				}
-			}
-			sort.Slice(m.Capabilities.Filters, func(i, j int) bool {
-				return m.Capabilities.Filters[i].Order < m.Capabilities.Filters[j].Order
-			})
-		}
-	}
-
-	// Triggers
-	if v := compiled.Get("triggers"); v != nil {
-		if arr, ok := v.Value().([]interface{}); ok {
-			for _, item := range arr {
-				if m2, ok := item.(map[string]interface{}); ok {
-					t := TriggerDef{
-						Name:        toString(m2["name"]),
-						Event:       toString(m2["event"]),
-						TriggerRole: toString(m2["trigger_role"]),
-					}
-					if t.Name != "" {
-						m.Capabilities.Triggers = append(m.Capabilities.Triggers, t)
-					}
-				}
-			}
-		}
-	}
-
-	// Admin tools
-	if v := compiled.Get("admin_tools"); v != nil {
-		if arr, ok := v.Value().([]interface{}); ok {
-			for _, item := range arr {
-				if m2, ok := item.(map[string]interface{}); ok {
-					t := AdminTool{
-						ID:    toString(m2["id"]),
-						Label: toString(m2["label"]),
-					}
-					t.MinRole = toString(m2["min_role"])
-					if t.MinRole == "" {
-						t.MinRole = "administrator"
-					}
-					if t.ID != "" {
-						m.Capabilities.AdminTools = append(m.Capabilities.AdminTools, t)
-					}
-				}
-			}
-		}
-	}
-
-	// Page types
-	if v := compiled.Get("page_types"); v != nil {
-		if arr, ok := v.Value().([]interface{}); ok {
-			for _, item := range arr {
-				if m2, ok := item.(map[string]interface{}); ok {
-					pt := PageType{
-						ID:    toString(m2["id"]),
-						Label: toString(m2["label"]),
-					}
-					if pt.ID != "" {
-						m.Capabilities.PageTypes = append(m.Capabilities.PageTypes, pt)
-					}
-				}
-			}
-		}
-	}
-
-	// Sidebar widgets
-	if v := compiled.Get("sidebar_widgets"); v != nil {
-		if arr, ok := v.Value().([]interface{}); ok {
-			for _, item := range arr {
-				if m2, ok := item.(map[string]interface{}); ok {
-					sw := SidebarWidget{
-						ID:    toString(m2["id"]),
-						Label: toString(m2["label"]),
-					}
-					if pts, ok := m2["page_types"].([]interface{}); ok {
-						for _, pt := range pts {
-							sw.PageTypes = append(sw.PageTypes, toString(pt))
-						}
-					}
-					if sw.ID != "" {
-						m.Capabilities.SidebarWidgets = append(m.Capabilities.SidebarWidgets, sw)
-					}
-				}
-			}
-		}
-	}
-
-	// Plugin handlers
-	if v := compiled.Get("plugin_handlers"); v != nil {
-		if arr, ok := v.Value().([]interface{}); ok {
-			for _, item := range arr {
-				if m2, ok := item.(map[string]interface{}); ok {
-					h := PluginHandlerDef{
-						Method:  toString(m2["method"]),
-						Path:    toString(m2["path"]),
-						Summary: toString(m2["summary"]),
-					}
-					if h.Method != "" && h.Path != "" {
-						m.Capabilities.PluginHandlers = append(m.Capabilities.PluginHandlers, h)
-					}
-				}
-			}
-		}
-	}
-
-	return m
-}
-
-func toString(v interface{}) string {
-	if v == nil {
-		return ""
-	}
-	switch s := v.(type) {
-	case string:
-		return s
-	case []byte:
-		return string(s)
-	default:
-		return fmt.Sprint(v)
-	}
-}
-
-func toInt(v interface{}) int {
-	if v == nil {
-		return 0
-	}
-	switch n := v.(type) {
-	case int:
-		return n
-	case int64:
-		return int(n)
-	case float64:
-		return int(n)
-	}
-	return 0
 }
 
 func (e *Engine) List() []*PluginInstance {
@@ -597,153 +410,4 @@ func (e *Engine) Invoke(pluginID string, args map[string]interface{}) (interface
 	return result.Value(), nil
 }
 
-func (e *Engine) HasCapabilityByFilter(stage string) bool {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-	for _, p := range e.plugins {
-		if p.Meta.Error != "" || !p.Meta.Enabled {
-			continue
-		}
-		for _, f := range p.Meta.Capabilities.Filters {
-			if f.Stage == stage {
-				return true
-			}
-		}
-	}
-	return false
-}
 
-func (e *Engine) HasTriggerByEvent(event string) bool {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-	for _, p := range e.plugins {
-		if p.Meta.Error != "" || !p.Meta.Enabled {
-			continue
-		}
-		for _, t := range p.Meta.Capabilities.Triggers {
-			if t.Event == event {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-func (e *Engine) LookupHandler(pluginID, method, path string) *PluginHandlerDef {
-	p := e.Get(pluginID)
-	if p == nil || p.Meta.Error != "" || !p.Meta.Enabled {
-		return nil
-	}
-	for _, h := range p.Meta.Capabilities.PluginHandlers {
-		if h.Method == method && h.Path == path {
-			return &h
-		}
-	}
-	return nil
-}
-
-func (e *Engine) HasCapability(pluginID string, capName string) bool {
-	p := e.Get(pluginID)
-	if p == nil {
-		return false
-	}
-	switch capName {
-	case "editor_buttons":
-		return len(p.Meta.Capabilities.EditorButtons) > 0
-	case "filters":
-		return len(p.Meta.Capabilities.Filters) > 0
-	case "triggers":
-		return len(p.Meta.Capabilities.Triggers) > 0
-	case "admin_tools":
-		return len(p.Meta.Capabilities.AdminTools) > 0
-	case "page_types":
-		return len(p.Meta.Capabilities.PageTypes) > 0
-	case "sidebar_widgets":
-		return len(p.Meta.Capabilities.SidebarWidgets) > 0
-	}
-	return false
-}
-
-func minRoleLevel(role string) int {
-	switch role {
-	case "contributor":
-		return 0
-	case "author":
-		return 1
-	case "editor":
-		return 2
-	case "administrator":
-		return 3
-	}
-	return -1
-}
-
-func (e *Engine) CheckRole(pluginID, toolID string, user *models.User) bool {
-	p := e.Get(pluginID)
-	if p == nil {
-		return false
-	}
-	for _, t := range p.Meta.Capabilities.AdminTools {
-		if t.ID == toolID {
-			return minRoleLevel(user.Role) >= minRoleLevel(t.MinRole)
-		}
-	}
-	return false
-}
-
-func (e *Engine) RunFilter(pluginID, filterName string, content string, userRole string, extra ...map[string]interface{}) (string, error) {
-	p := e.Get(pluginID)
-	if p == nil || !p.Meta.Enabled {
-		return content, nil
-	}
-	args := map[string]interface{}{
-		"capability": "filters",
-		"name":       filterName,
-		"content":    content,
-		"user_role":  userRole,
-	}
-	for _, m := range extra {
-		for k, v := range m {
-			args[k] = v
-		}
-	}
-	result, err := e.Invoke(pluginID, args)
-	if err != nil {
-		return content, err
-	}
-	if m, ok := result.(map[string]interface{}); ok {
-		if c, ok := m["content"].(string); ok {
-			return c, nil
-		}
-	}
-	return content, nil
-}
-
-func (e *Engine) RunTrigger(pluginID, triggerName, event string, pageData map[string]interface{}, user *models.User) (bool, string, error) {
-	p := e.Get(pluginID)
-	if p == nil || !p.Meta.Enabled {
-		return true, "", nil
-	}
-	result, err := e.Invoke(pluginID, map[string]interface{}{
-		"capability": "triggers",
-		"name":       triggerName,
-		"event":      event,
-		"page":       pageData,
-		"user": map[string]interface{}{
-			"id":    user.ID,
-			"email": user.Email,
-			"role":  user.Role,
-			"name":  user.DisplayName,
-		},
-	})
-	if err != nil {
-		return true, "", err
-	}
-	if m, ok := result.(map[string]interface{}); ok {
-		if allow, ok := m["allow"].(bool); ok && !allow {
-			errMsg, _ := m["error"].(string)
-			return false, errMsg, nil
-		}
-	}
-	return true, "", nil
-}

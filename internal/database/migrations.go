@@ -14,12 +14,6 @@ import (
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
-type migrationFile struct {
-	Version  int
-	Postgres string
-	SQLite   string
-}
-
 func (db *DB) RunMigrations() error {
 	_, err := db.Exec("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT)")
 	if err != nil {

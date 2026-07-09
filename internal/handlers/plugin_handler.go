@@ -8,7 +8,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"os"
 
+	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/models"
 )
 
@@ -206,7 +208,11 @@ func (h *Handler) handleMessages(w http.ResponseWriter, r *http.Request, idStr s
 		recipientStr := r.URL.Query().Get("recipient_user_id")
 		var recipientUserID int64
 		if recipientStr != "" {
-			recipientUserID, _ = strconv.ParseInt(recipientStr, 10, 64)
+			var err error
+			recipientUserID, err = strconv.ParseInt(recipientStr, 10, 64)
+			if err != nil {
+				fx.Flogln(os.Stderr, "plugin handler: parsing recipient user id {}: {}", recipientStr, err)
+			}
 		}
 		offset, _ := strconv.ParseInt(r.URL.Query().Get("offset"), 10, 64)
 		limit, _ := strconv.ParseInt(r.URL.Query().Get("limit"), 10, 64)

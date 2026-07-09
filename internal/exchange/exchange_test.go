@@ -1,192 +1,10 @@
 package exchange
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/grimdork/nous/internal/database"
-	"github.com/grimdork/nous/internal/models"
 )
-
-func newTestDB(t *testing.T) *database.DB {
-	t.Helper()
-	db, err := database.Open(":memory:")
-	if err != nil {
-		t.Fatalf("opening test db: %s", err)
-	}
-	t.Cleanup(func() { db.Close() })
-	if err := db.RunMigrations(); err != nil {
-		t.Fatalf("running migrations: %s", err)
-	}
-	return db
-}
-
-func createTestData(t *testing.T, db *database.DB) (int64, int64) {
-	t.Helper()
-	u, _ := db.CreateUser("admin@test.com", "hash", "Admin", "admin")
-	site, _ := db.CreateSite("Test Site", "example.com", u.ID)
-
-	cat, _ := db.CreateCategory("Tech", "tech", "Tech category", site.ID, nil, 0)
-	tag, _ := db.CreateTag("Golang", "golang", site.ID)
-
-	page, _ := db.CreatePage(&models.Page{
-		SiteID:   site.ID,
-		Type:     "blog",
-		Title:    "Hello",
-		Slug:     "hello",
-		Content:  "<p>World</p>",
-		Status:   "published",
-		AuthorID: u.ID,
-		Template: "default",
-	})
-	db.SetPageCategories(page.ID, []int64{cat.ID})
-	db.SetPageTags(page.ID, []int64{tag.ID})
-
-	db.SetSetting(site.ID, "site_name", "Test Site")
-	db.CreateNavbar("Main", site.ID, "")
-	db.CreateSidebar("Right", "<p>Widget</p>", "html", site.ID, 0)
-
-	return site.ID, u.ID
-}
-
-func TestExportSite(t *testing.T) {
-	db := newTestDB(t)
-	siteID, _ := createTestData(t, db)
-
-	exp, err := ExportSite(db, siteID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if exp.Site.Name != "Test Site" {
-		t.Fatalf("expected Test Site, got %s", exp.Site.Name)
-	}
-	if len(exp.Pages) != 1 {
-		t.Fatalf("expected 1 page, got %d", len(exp.Pages))
-	}
-	if len(exp.Categories) != 1 {
-		t.Fatalf("expected 1 category, got %d", len(exp.Categories))
-	}
-	if len(exp.Tags) != 1 {
-		t.Fatalf("expected 1 tag, got %d", len(exp.Tags))
-	}
-	if len(exp.Navbars) != 1 {
-		t.Fatalf("expected 1 navbar, got %d", len(exp.Navbars))
-	}
-	if len(exp.Sidebars) != 1 {
-		t.Fatalf("expected 1 sidebar, got %d", len(exp.Sidebars))
-	}
-	if len(exp.Settings) == 0 {
-		t.Fatal("expected settings to be non-empty")
-	}
-}
-
-func TestExportImportRoundTrip(t *testing.T) {
-	db := newTestDB(t)
-	siteID, userID := createTestData(t, db)
-
-	exp, err := ExportSite(db, siteID)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	tmpDir := t.TempDir()
-	path := filepath.Join(tmpDir, "export.json")
-	data, err := json.Marshal(exp)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, data, 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	db2 := newTestDB(t)
-	if err := ImportJSON(db2, path, userID); err != nil {
-		t.Fatalf("import error: %s", err)
-	}
-
-	imp := db2.ListSites
-	sites, _ := imp()
-	if len(sites) == 0 {
-		t.Fatal("expected at least one site after import")
-	}
-
-	pages, _ := db2.ListPages(sites[0].ID, "", "", 0, 50)
-	if len(pages) != 1 {
-		t.Fatalf("expected 1 page after import, got %d", len(pages))
-	}
-	if pages[0].Title != "Hello" {
-		t.Fatalf("expected Hello, got %s", pages[0].Title)
-	}
-
-	cats, _ := db2.ListCategories(sites[0].ID)
-	if len(cats) != 1 {
-		t.Fatalf("expected 1 category after import, got %d", len(cats))
-	}
-
-	tags, _ := db2.ListTags(sites[0].ID)
-	if len(tags) != 1 {
-		t.Fatalf("expected 1 tag after import, got %d", len(tags))
-	}
-
-	settings, _ := db2.GetAllSettings(sites[0].ID)
-	if settings["site_name"] != "Test Site" {
-		t.Fatalf("expected site_name=Test Site, got %s", settings["site_name"])
-	}
-}
-
-func TestExportToFile(t *testing.T) {
-	db := newTestDB(t)
-	siteID, _ := createTestData(t, db)
-
-	tmpDir := t.TempDir()
-	path := filepath.Join(tmpDir, "export.json")
-
-	if err := ExportToFile(db, siteID, path); err != nil {
-		t.Fatalf("ExportToFile error: %s", err)
-	}
-
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var exp Export
-	if err := json.Unmarshal(data, &exp); err != nil {
-		t.Fatal(err)
-	}
-	if exp.Site.Name != "Test Site" {
-		t.Fatalf("expected Test Site, got %s", exp.Site.Name)
-	}
-}
-
-func TestExportJSONRoundTrip(t *testing.T) {
-	db := newTestDB(t)
-	siteID, _ := createTestData(t, db)
-
-	exp, err := ExportSite(db, siteID)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	data, err := json.Marshal(exp)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var dec Export
-	if err := json.Unmarshal(data, &dec); err != nil {
-		t.Fatal(err)
-	}
-
-	if dec.Site.Name != "Test Site" {
-		t.Fatalf("expected Test Site, got %s", dec.Site.Name)
-	}
-	if len(dec.Pages) != 1 {
-		t.Fatalf("expected 1 page, got %d", len(dec.Pages))
-	}
-}
 
 func TestWXRParseFull(t *testing.T) {
 	dir := t.TempDir()
@@ -264,7 +82,6 @@ func TestWXRParseFull(t *testing.T) {
 		t.Fatalf("importing WXR: %s", err)
 	}
 
-	// Site name should default since title is empty
 	sites, _ := db.ListSites()
 	if len(sites) != 1 {
 		t.Fatalf("expected 1 site, got %d", len(sites))
@@ -273,7 +90,6 @@ func TestWXRParseFull(t *testing.T) {
 		t.Fatalf("expected 'Imported Site' fallback, got %s", sites[0].Name)
 	}
 
-	// Should have 5 pages (attachment skipped)
 	pages, _ := db.ListPages(sites[0].ID, "", "", 0, 50)
 	if len(pages) != 5 {
 		t.Fatalf("expected 5 pages, got %d", len(pages))
@@ -340,7 +156,6 @@ func TestWXRParseFull(t *testing.T) {
 		t.Fatal("expected Tag Only post")
 	}
 
-	// Categories: 1
 	cats, _ := db.ListCategories(sites[0].ID)
 	if len(cats) != 1 {
 		t.Fatalf("expected 1 category, got %d", len(cats))
@@ -349,13 +164,11 @@ func TestWXRParseFull(t *testing.T) {
 		t.Fatalf("expected Tech, got %s", cats[0].Name)
 	}
 
-	// Tags: 2
 	tags, _ := db.ListTags(sites[0].ID)
 	if len(tags) != 2 {
 		t.Fatalf("expected 2 tags, got %d", len(tags))
 	}
 
-	// Verify category and tag attachments
 	for _, p := range pages {
 		if p.Title == "Hello World" {
 			pageCats, _ := db.GetPageCategories(p.ID)

@@ -6,8 +6,10 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/http"
+	"os"
 	"time"
 
+	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/database"
 	"github.com/grimdork/nous/internal/models"
 )
@@ -78,16 +80,20 @@ func (s *Store) Get(token string) (*models.Session, error) {
 	}
 
 	if sess.ExpiresAt.Before(time.Now().UTC()) {
-		_ = s.Delete(token)
+		if err := s.Delete(token); err != nil {
+			fx.Flogln(os.Stderr, "session: deleting expired: {}", err)
+		}
 		return nil, nil
 	}
 
 	if sess.ExpiresAt.Before(time.Now().UTC().Add(s.renewAfter)) {
 		newExpiry := models.NewTimestamp(time.Now().UTC().Add(s.ttl))
-		_, _ = s.db.ExecQ(
+		if _, err := s.db.ExecQ(
 			`UPDATE sessions SET expires_at = ? WHERE token = ?`,
 			newExpiry, token,
-		)
+		); err != nil {
+			fx.Flogln(os.Stderr, "session: renewing: {}", err)
+		}
 		sess.ExpiresAt = newExpiry
 	}
 
@@ -157,10 +163,12 @@ func (s *Store) cleanupLoop() {
 }
 
 func (s *Store) cleanupExpired() {
-	_, _ = s.db.ExecQ(
+	if _, err := s.db.ExecQ(
 		"DELETE FROM sessions WHERE expires_at < ?",
 		models.NewTimestamp(time.Now().UTC()),
-	)
+	); err != nil {
+		fx.Flogln(os.Stderr, "session: cleanupExpired: {}", err)
+	}
 }
 
 func generateToken() (string, error) {

@@ -13,10 +13,6 @@ import (
 	"github.com/grimdork/nous/internal/models"
 )
 
-type siteContextKey string
-
-const siteKey siteContextKey = "site_id"
-
 func (h *Handler) servePublic(w http.ResponseWriter, r *http.Request) {
 	siteID := h.resolveSiteID(r)
 

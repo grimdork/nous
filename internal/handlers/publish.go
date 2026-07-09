@@ -33,7 +33,9 @@ func (h *Handler) handlePublish(w http.ResponseWriter, r *http.Request, user *mo
 					fx.Flogln(os.Stderr, "Publish filter error on page {}: {}", pg.ID, err)
 				} else if filtered != pg.Content {
 					pg.Content = filtered
-					_ = h.db.UpdatePage(&pg)
+					if err := h.db.UpdatePage(&pg); err != nil {
+						fx.Flogln(os.Stderr, "Publish update error on page {}: {}", pg.ID, err)
+					}
 				}
 				pageData := map[string]interface{}{
 					"id": pg.ID, "title": pg.Title, "slug": pg.Slug,
@@ -126,7 +128,9 @@ func (h *Handler) runPostPublishTriggers(pageData map[string]interface{}, user *
 		for _, t := range p.Meta.Capabilities.Triggers {
 			if t.Event == "post_publish" {
 				go func(pid, tname string) {
-					_, _, _ = h.plugins.RunTrigger(pid, tname, "post_publish", pageData, user)
+					if _, _, err := h.plugins.RunTrigger(pid, tname, "post_publish", pageData, user); err != nil {
+						fx.Flogln(os.Stderr, "Post-publish trigger error for plugin {}: {}", pid, err)
+					}
 				}(p.Meta.ID, t.Name)
 			}
 		}

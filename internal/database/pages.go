@@ -28,16 +28,22 @@ func (db *DB) CreatePage(p *models.Page) (*models.Page, error) {
 	return created, nil
 }
 
-func (db *DB) GetPage(id int64) (*models.Page, error) {
-	p := &models.Page{}
-	err := db.QueryRowQ(
-		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, published_at, created_at, updated_at
-		 FROM pages WHERE id = ?`, id,
-	).Scan(&p.ID, &p.SiteID, &p.Type, &p.Title, &p.Slug,
+func scanPage(rows interface {
+	Scan(dest ...interface{}) error
+}, p *models.Page) error {
+	return rows.Scan(&p.ID, &p.SiteID, &p.Type, &p.Title, &p.Slug,
 		&p.Path, &p.IsHome,
 		&p.Content, &p.FeaturedMediaID, &p.GalleryID, &p.GalleryType, &p.AuthorID,
 		&p.Status, &p.Template, &p.AttributionProfileID, &p.ShowNavbar, &p.SidebarMode, &p.AttachmentsTitle, &p.SidebarPos, &p.BlogStyle, &p.PostsPerPage, &p.Meta, &p.PublishedAt, &p.CreatedAt, &p.UpdatedAt)
-	if err != nil {
+}
+
+func (db *DB) GetPage(siteID int64, id int64) (*models.Page, error) {
+	p := &models.Page{}
+	err := db.QueryRowQ(
+		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, published_at, created_at, updated_at
+		 FROM pages WHERE site_id = ? AND id = ?`, siteID, id,
+	)
+	if err := scanPage(err, p); err != nil {
 		return nil, fmt.Errorf("getting page: %w", err)
 	}
 	return p, nil
@@ -48,11 +54,8 @@ func (db *DB) GetPageBySlug(siteID int64, slug string) (*models.Page, error) {
 	err := db.QueryRowQ(
 		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, published_at, created_at, updated_at
 		 FROM pages WHERE site_id = ? AND slug = ?`, siteID, slug,
-	).Scan(&p.ID, &p.SiteID, &p.Type, &p.Title, &p.Slug,
-		&p.Path, &p.IsHome,
-		&p.Content, &p.FeaturedMediaID, &p.GalleryID, &p.GalleryType, &p.AuthorID,
-		&p.Status, &p.Template, &p.AttributionProfileID, &p.ShowNavbar, &p.SidebarMode, &p.AttachmentsTitle, &p.SidebarPos, &p.BlogStyle, &p.PostsPerPage, &p.Meta, &p.PublishedAt, &p.CreatedAt, &p.UpdatedAt)
-	if err != nil {
+	)
+	if err := scanPage(err, p); err != nil {
 		return nil, fmt.Errorf("getting page by slug: %w", err)
 	}
 	return p, nil
@@ -63,11 +66,8 @@ func (db *DB) GetHomePage(siteID int64) (*models.Page, error) {
 	err := db.QueryRowQ(
 		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, published_at, created_at, updated_at
 		 FROM pages WHERE site_id = ? AND is_home = 1 AND status = 'published' ORDER BY updated_at DESC LIMIT 1`, siteID,
-	).Scan(&p.ID, &p.SiteID, &p.Type, &p.Title, &p.Slug,
-		&p.Path, &p.IsHome,
-		&p.Content, &p.FeaturedMediaID, &p.GalleryID, &p.GalleryType, &p.AuthorID,
-		&p.Status, &p.Template, &p.AttributionProfileID, &p.ShowNavbar, &p.SidebarMode, &p.AttachmentsTitle, &p.SidebarPos, &p.BlogStyle, &p.PostsPerPage, &p.Meta, &p.PublishedAt, &p.CreatedAt, &p.UpdatedAt)
-	if err != nil {
+	)
+	if err := scanPage(err, p); err != nil {
 		return nil, fmt.Errorf("getting home page: %w", err)
 	}
 	return p, nil
@@ -102,10 +102,7 @@ func (db *DB) ListPages(siteID int64, pageType, status string, offset, limit int
 	var pages []models.Page
 	for rows.Next() {
 		var p models.Page
-		if err := rows.Scan(&p.ID, &p.SiteID, &p.Type, &p.Title, &p.Slug,
-			&p.Path, &p.IsHome,
-			&p.Content, &p.FeaturedMediaID, &p.GalleryID, &p.GalleryType, &p.AuthorID,
-			&p.Status, &p.Template, &p.AttributionProfileID, &p.ShowNavbar, &p.SidebarMode, &p.AttachmentsTitle, &p.SidebarPos, &p.BlogStyle, &p.PostsPerPage, &p.Meta, &p.PublishedAt, &p.CreatedAt, &p.UpdatedAt); err != nil {
+		if err := scanPage(rows, &p); err != nil {
 			return nil, fmt.Errorf("scanning page: %w", err)
 		}
 		pages = append(pages, p)

@@ -3,8 +3,10 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 	"strings"
 
+	"github.com/grimdork/climate/fx"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -81,7 +83,9 @@ func (h *authHandler) logout(w http.ResponseWriter, r *http.Request) {
 
 	token := h.sessions.GetCookie(r)
 	if token != "" {
-		_ = h.sessions.Delete(token)
+		if err := h.sessions.Delete(token); err != nil {
+			fx.Flogln(os.Stderr, "auth: logout session delete error: {}", err)
+		}
 	}
 	h.sessions.ClearCookie(w)
 	writeOK(w)

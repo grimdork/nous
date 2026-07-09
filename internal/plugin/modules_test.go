@@ -217,19 +217,19 @@ schema := import("schema")
 db_mod := import("db")
 result := {}
 if action == "register" {
-	schema.create_table("plugin_data", [
+	schema.create_table("data", [
 		{name: "id", type: "integer primary key"},
 		{name: "key", type: "text unique"},
 		{name: "value", type: "text"}
 	])
-	schema.exec("INSERT OR IGNORE INTO plugin_data (key, value) VALUES ('hello', 'world')")
+	schema.exec("INSERT OR IGNORE INTO plugin_schema_test_data (key, value) VALUES ('hello', 'world')")
 }
 if action == "invoke" && args.op == "count" {
-	rows := db_mod.query("SELECT COUNT(*) AS n FROM plugin_data")
+	rows := db_mod.query("SELECT COUNT(*) AS n FROM plugin_schema_test_data")
 	result = {v: rows[0].n}
 }
 if action == "invoke" && args.op == "drop" {
-	schema.drop_table("plugin_data")
+	schema.drop_table("data")
 	result = {v: true}
 }
 `))
@@ -281,14 +281,14 @@ schema := import("schema")
 db_mod := import("db")
 result := {}
 if action == "register" {
-	schema.create_table("test_data", [
+	schema.create_table("data", [
 		{name: "id", type: "integer primary key"},
 		{name: "label", type: "text"}
 	])
-	schema.exec("INSERT INTO test_data (label) VALUES ('alpha'), ('beta')")
+	schema.exec("INSERT INTO plugin_db_test_data (label) VALUES ('alpha'), ('beta')")
 }
 if action == "invoke" && args.op == "query" {
-	rows := db_mod.query("SELECT id, label FROM test_data ORDER BY id")
+	rows := db_mod.query("SELECT id, label FROM plugin_db_test_data ORDER BY id")
 	result = {v: rows}
 }
 `))

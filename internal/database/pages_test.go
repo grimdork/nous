@@ -31,7 +31,7 @@ func TestCreateAndGetPage(t *testing.T) {
 		t.Fatalf("expected Test Page, got %s", page.Title)
 	}
 
-	got, err := db.GetPage(page.ID)
+	got, err := db.GetPage(site.ID, page.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestUpdatePage(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, _ := db.GetPage(page.ID)
+	got, _ := db.GetPage(site.ID, page.ID)
 	if got.Title != "Updated" {
 		t.Fatalf("expected Updated, got %s", got.Title)
 	}
@@ -134,7 +134,7 @@ func TestDeletePage(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := db.GetPage(page.ID)
+	_, err := db.GetPage(site.ID, page.ID)
 	if err == nil {
 		t.Fatal("expected error after delete")
 	}
@@ -154,7 +154,7 @@ func TestPublishPage(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, _ := db.GetPage(page.ID)
+	got, _ := db.GetPage(site.ID, page.ID)
 	if got.Status != "published" {
 		t.Fatalf("expected published, got %s", got.Status)
 	}

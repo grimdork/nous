@@ -8,10 +8,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
+	"time"
 
 	"golang.org/x/mod/semver"
 )
@@ -205,9 +208,43 @@ func (e *Engine) CheckUpdates() []UpdateAvailable {
 	return updates
 }
 
-// ---------------------------------------------------------------------------
-// Internal helpers
-// ---------------------------------------------------------------------------
+func isPrivateIP(ip net.IP) bool {
+	if ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() {
+		return true
+	}
+	if ip4 := ip.To4(); ip4 != nil {
+		if ip4[0] == 10 || (ip4[0] == 172 && ip4[1] >= 16 && ip4[1] <= 31) || (ip4[0] == 192 && ip4[1] == 168) {
+			return true
+		}
+	}
+	return false
+}
+
+func safeHTTPClient() *http.Client {
+	return &http.Client{
+		Transport: &http.Transport{
+			DialContext: (&net.Dialer{
+				Control: func(network, address string, c syscall.RawConn) error {
+					host, _, err := net.SplitHostPort(address)
+					if err != nil {
+						return err
+					}
+					ips, err := net.LookupIP(host)
+					if err != nil {
+						return err
+					}
+					for _, ip := range ips {
+						if isPrivateIP(ip) {
+							return fmt.Errorf("private IP address %s is not allowed", ip)
+						}
+					}
+					return nil
+				},
+			}).DialContext,
+		},
+		Timeout: 30 * time.Second,
+	}
+}
 
 func (e *Engine) fetchRemoteManifest(url string) (*RemoteManifest, error) {
 	data, err := e.downloadFile(url)
@@ -231,7 +268,10 @@ func (e *Engine) fetchRemoteManifest(url string) (*RemoteManifest, error) {
 }
 
 func (e *Engine) downloadFile(url string) ([]byte, error) {
-	resp, err := http.Get(url)
+	if !strings.HasPrefix(url, "https://") {
+		return nil, fmt.Errorf("URL must use HTTPS: %s", url)
+	}
+	resp, err := safeHTTPClient().Get(url)
 	if err != nil {
 		return nil, fmt.Errorf("downloading %s: %w", url, err)
 	}

@@ -3,6 +3,7 @@ package plugin
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/d5/tengo/v2"
 	"github.com/grimdork/climate/fx"
@@ -10,7 +11,31 @@ import (
 	"github.com/grimdork/nous/internal/database"
 )
 
-func dbModule(db *database.DB, cfg *config.Config) map[string]tengo.Object {
+func getTengoString(v tengo.Object) string {
+	if v == nil {
+		return ""
+	}
+	if s, ok := v.(*tengo.String); ok {
+		return s.Value
+	}
+	return fmt.Sprint(v)
+}
+
+func isValidIdentifier(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_') {
+			fx.Flogln(os.Stderr, "invalid identifier character: {} in {}", r, s)
+			return false
+		}
+	}
+	return true
+}
+
+func dbModule(db *database.DB, cfg *config.Config, pluginID string) map[string]tengo.Object {
+	safeID := strings.ReplaceAll(pluginID, "-", "_")
 	return map[string]tengo.Object{
 		"query": &tengo.BuiltinFunction{Value: func(args ...tengo.Object) (tengo.Object, error) {
 			if len(args) < 1 {
@@ -37,6 +62,7 @@ func dbModule(db *database.DB, cfg *config.Config) map[string]tengo.Object {
 
 			rows, err := db.QueryQ(sqlStr.Value, params...)
 			if err != nil {
+				fx.Flogln(os.Stderr, "plugin query error: {} | sql: {}", err, sqlStr.Value)
 				return &tengo.Error{Value: &tengo.String{Value: err.Error()}}, nil
 			}
 			defer rows.Close()
@@ -89,6 +115,11 @@ func dbModule(db *database.DB, cfg *config.Config) map[string]tengo.Object {
 				return nil, tengo.ErrInvalidArgumentType{Name: "data", Expected: "map", Found: args[1].TypeName()}
 			}
 
+			if !isValidIdentifier(tableName.Value) {
+				return nil, fmt.Errorf("invalid table name: %s", tableName.Value)
+			}
+			fullTableName := "plugin_" + safeID + "_" + tableName.Value
+
 			if len(data.Value) == 0 {
 				return &tengo.Error{Value: &tengo.String{Value: "no data to insert"}}, nil
 			}
@@ -96,6 +127,9 @@ func dbModule(db *database.DB, cfg *config.Config) map[string]tengo.Object {
 			cols := make([]string, 0, len(data.Value))
 			vals := make([]interface{}, 0, len(data.Value))
 			for k, v := range data.Value {
+				if !isValidIdentifier(k) {
+					return nil, fmt.Errorf("invalid column name: %s", k)
+				}
 				cols = append(cols, k)
 				vals = append(vals, tengo.ToInterface(v))
 			}
@@ -107,7 +141,7 @@ func dbModule(db *database.DB, cfg *config.Config) map[string]tengo.Object {
 
 			colStr := commaJoin(cols)
 			phStr := commaJoin(placeholders)
-			sqlStr := fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)", tableName.Value, colStr, phStr)
+			sqlStr := fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)", fullTableName, colStr, phStr)
 
 			var id int64
 			if db.Driver == "postgres" {
@@ -131,7 +165,8 @@ func dbModule(db *database.DB, cfg *config.Config) map[string]tengo.Object {
 	}
 }
 
-func schemaModule(db *database.DB) map[string]tengo.Object {
+func schemaModule(db *database.DB, pluginID string) map[string]tengo.Object {
+	safeID := strings.ReplaceAll(pluginID, "-", "_")
 	return map[string]tengo.Object{
 		"create_table": &tengo.BuiltinFunction{Value: func(args ...tengo.Object) (tengo.Object, error) {
 			if len(args) < 2 {
@@ -142,19 +177,32 @@ func schemaModule(db *database.DB) map[string]tengo.Object {
 				return nil, tengo.ErrInvalidArgumentType{Name: "table_name", Expected: "string", Found: args[0].TypeName()}
 			}
 
+			if !isValidIdentifier(tableName.Value) {
+				return nil, fmt.Errorf("invalid table name: %s", tableName.Value)
+			}
+			fullTableName := "plugin_" + safeID + "_" + tableName.Value
+
 			var cols []string
-			if arr, ok := args[1].(*tengo.Array); ok {
-				for _, el := range arr.Value {
+			var arrObj *tengo.Array
+			if a, ok := args[1].(*tengo.Array); ok {
+				arrObj = a
+			} else if ia, ok := args[1].(*tengo.ImmutableArray); ok {
+				// Convert ImmutableArray to Array for easier processing
+				arrObj = &tengo.Array{Value: ia.Value}
+			}
+
+			if arrObj != nil {
+				for _, el := range arrObj.Value {
 					if m, ok := el.(*tengo.Map); ok {
-						name := ""
-						typ := "text"
-						if n, ok := m.Value["name"]; ok {
-							name = n.String()
-						}
-						if t, ok := m.Value["type"]; ok {
-							typ = t.String()
+						name := getTengoString(m.Value["name"])
+						typ := getTengoString(m.Value["type"])
+						if typ == "" {
+							typ = "text"
 						}
 						if name != "" {
+							if !isValidIdentifier(name) {
+								return nil, fmt.Errorf("invalid column name: %s", name)
+							}
 							cols = append(cols, name+" "+typ)
 						}
 					}
@@ -166,8 +214,10 @@ func schemaModule(db *database.DB) map[string]tengo.Object {
 			}
 
 			sqlStr := fmt.Sprintf("CREATE TABLE IF NOT EXISTS %s (%s)",
-				tableName.Value, commaJoin(cols))
+				fullTableName, commaJoin(cols))
+			fx.Flogln(os.Stderr, "Executing create_table: {}", sqlStr)
 			if _, err := db.ExecQ(sqlStr); err != nil {
+				fx.Flogln(os.Stderr, "create_table error: {}", err)
 				return &tengo.Error{Value: &tengo.String{Value: err.Error()}}, nil
 			}
 			return tengo.TrueValue, nil
@@ -180,7 +230,12 @@ func schemaModule(db *database.DB) map[string]tengo.Object {
 			if !ok {
 				return nil, tengo.ErrInvalidArgumentType{Name: "table_name", Expected: "string", Found: args[0].TypeName()}
 			}
-			if _, err := db.ExecQ("DROP TABLE IF EXISTS " + tableName.Value); err != nil {
+			tName := tableName.Value
+			if !isValidIdentifier(tName) {
+				return nil, fmt.Errorf("invalid table name: %s", tName)
+			}
+			fullTableName := "plugin_" + safeID + "_" + tName
+			if _, err := db.ExecQ("DROP TABLE IF EXISTS " + fullTableName); err != nil {
 				return &tengo.Error{Value: &tengo.String{Value: err.Error()}}, nil
 			}
 			return tengo.TrueValue, nil

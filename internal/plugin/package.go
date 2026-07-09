@@ -64,11 +64,6 @@ func (e *Engine) PackagePlugin(srcDir, outputDir string, opts *PackageOpts) (*Pa
 		Description: desc,
 	}
 
-	mfJSON, err := json.MarshalIndent(manifest, "", "  ")
-	if err != nil {
-		return nil, fmt.Errorf("marshalling manifest: %w", err)
-	}
-
 	var zipBuf bytes.Buffer
 	zw := zip.NewWriter(&zipBuf)
 
@@ -96,7 +91,7 @@ func (e *Engine) PackagePlugin(srcDir, outputDir string, opts *PackageOpts) (*Pa
 	})
 
 	// Overwrite plugin.json with the updated manifest (last entry wins)
-	mfJSON, err = json.MarshalIndent(manifest, "", "  ")
+	mfJSON, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("marshalling manifest: %w", err)
 	}

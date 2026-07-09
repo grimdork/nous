@@ -14,7 +14,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// Fixture helpers
+// Fixture helpers — shared across plugins_*_test.go
 // ---------------------------------------------------------------------------
 
 func newTestFixtureWithPlugins(t *testing.T) *testFixture {
@@ -27,7 +27,6 @@ func newTestFixtureWithPlugins(t *testing.T) *testFixture {
 	}
 	f.handler.SetPluginEngine(pe)
 
-	// Register a test plugin
 	if err := pe.RegisterPlugin("test-plugin", []byte(`
 plugin_name := "Test Plugin"
 plugin_version := "1.0.0"
@@ -74,8 +73,43 @@ func (f *testFixture) loginAs(t *testing.T, email, password, role string) (int64
 	return u.ID, sess.Token
 }
 
+func newTestFixtureWithContentAudit(t *testing.T) *testFixture {
+	t.Helper()
+	f := newTestFixture(t)
+
+	for i, title := range []string{"First Post", "Second Post", "Third Post"} {
+		pg := models.Page{
+			SiteID:  f.siteID,
+			Title:   title,
+			Slug:    fmt.Sprintf("post-%d", i+1),
+			Type:    "page",
+			Status:  "published",
+			Content: "<p>" + title + " content with several words for counting.</p>",
+		}
+		if _, err := f.db.CreatePage(&pg); err != nil {
+			t.Fatalf("creating page %q: %s", title, err)
+		}
+	}
+
+	pe, err := plugin.NewEngine(f.cfg, f.db)
+	if err != nil {
+		t.Fatalf("creating plugin engine: %s", err)
+	}
+
+	src, err := os.ReadFile("../../plugins/net.grimdork.content-audit/main.tengo")
+	if err != nil {
+		t.Fatalf("reading content-audit main.tengo: %s", err)
+	}
+	if err := pe.RegisterPlugin("net.grimdork.content-audit", src); err != nil {
+		t.Fatalf("registering content-audit: %s", err)
+	}
+
+	f.handler.SetPluginEngine(pe)
+	return f
+}
+
 // ---------------------------------------------------------------------------
-// Tests
+// List / Get
 // ---------------------------------------------------------------------------
 
 func TestListPlugins(t *testing.T) {
@@ -104,7 +138,7 @@ func TestListPlugins(t *testing.T) {
 }
 
 func TestListPluginsEmpty(t *testing.T) {
-	f := newTestFixture(t) // no plugins
+	f := newTestFixture(t)
 	token := f.login(t)
 
 	w := f.request(t, "GET", "/_admin/api/plugins", "", token)
@@ -150,6 +184,10 @@ func TestGetPluginNotFound(t *testing.T) {
 		t.Fatalf("expected 404, got %d: %s", w.Code, w.Body.String())
 	}
 }
+
+// ---------------------------------------------------------------------------
+// Invoke
+// ---------------------------------------------------------------------------
 
 func TestInvokePluginEditor(t *testing.T) {
 	f := newTestFixtureWithPlugins(t)
@@ -264,44 +302,8 @@ func TestPluginAdminRPCNotFound(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// Content-audit handler-level test
+// Content-audit
 // ---------------------------------------------------------------------------
-
-func newTestFixtureWithContentAudit(t *testing.T) *testFixture {
-	t.Helper()
-	f := newTestFixture(t)
-
-	// Create published pages so the plugin has data to query.
-	for i, title := range []string{"First Post", "Second Post", "Third Post"} {
-		pg := models.Page{
-			SiteID:  f.siteID,
-			Title:   title,
-			Slug:    fmt.Sprintf("post-%d", i+1),
-			Type:    "page",
-			Status:  "published",
-			Content: "<p>" + title + " content with several words for counting.</p>",
-		}
-		if _, err := f.db.CreatePage(&pg); err != nil {
-			t.Fatalf("creating page %q: %s", title, err)
-		}
-	}
-
-	pe, err := plugin.NewEngine(f.cfg, f.db)
-	if err != nil {
-		t.Fatalf("creating plugin engine: %s", err)
-	}
-
-	src, err := os.ReadFile("../../plugins/net.grimdork.content-audit/main.tengo")
-	if err != nil {
-		t.Fatalf("reading content-audit main.tengo: %s", err)
-	}
-	if err := pe.RegisterPlugin("net.grimdork.content-audit", src); err != nil {
-		t.Fatalf("registering content-audit: %s", err)
-	}
-
-	f.handler.SetPluginEngine(pe)
-	return f
-}
 
 func TestInvokeContentAuditViaHandler(t *testing.T) {
 	f := newTestFixtureWithContentAudit(t)
@@ -340,6 +342,10 @@ func TestInvokeContentAuditViaHandler(t *testing.T) {
 	}
 }
 
+// ---------------------------------------------------------------------------
+// Enable / Disable
+// ---------------------------------------------------------------------------
+
 func TestDisablePlugin(t *testing.T) {
 	f := newTestFixtureWithPlugins(t)
 	token := f.login(t)
@@ -349,7 +355,6 @@ func TestDisablePlugin(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	// Verify plugin shows as disabled in list
 	w = f.request(t, "GET", "/_admin/api/plugins", "", token)
 	var resp struct {
 		Plugins []plugin.PluginMeta `json:"plugins"`
@@ -364,7 +369,6 @@ func TestDisablePlugin(t *testing.T) {
 		t.Fatal("expected plugin to show as disabled")
 	}
 
-	// Invoking a disabled plugin should fail
 	w = f.request(t, "POST", "/_admin/api/plugins/test-plugin", `{"args":{"capability":"editor_buttons","button_id":"btn1"}}`, token)
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500 for disabled plugin, got %d: %s", w.Code, w.Body.String())
@@ -375,16 +379,13 @@ func TestEnablePlugin(t *testing.T) {
 	f := newTestFixtureWithPlugins(t)
 	token := f.login(t)
 
-	// First disable
 	f.request(t, "POST", "/_admin/api/plugins/test-plugin/disable", "", token)
 
-	// Then enable
 	w := f.request(t, "POST", "/_admin/api/plugins/test-plugin/enable", "", token)
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	// Verify plugin shows as enabled in list
 	w = f.request(t, "GET", "/_admin/api/plugins", "", token)
 	var resp struct {
 		Plugins []plugin.PluginMeta `json:"plugins"`
@@ -399,7 +400,6 @@ func TestEnablePlugin(t *testing.T) {
 		t.Fatal("expected plugin to show as enabled")
 	}
 
-	// Invoking should work again
 	w = f.request(t, "POST", "/_admin/api/plugins/test-plugin", `{"args":{"capability":"editor_buttons","button_id":"btn1","selection":"selected text"}}`, token)
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
@@ -440,7 +440,6 @@ func TestListPluginsShowsEnabledStatus(t *testing.T) {
 	f := newTestFixtureWithPlugins(t)
 	token := f.login(t)
 
-	// Disable one plugin, add another
 	pe := f.handler.PluginEngine()
 	pe.RegisterPlugin("extra", []byte(`plugin_name := "Extra"`))
 	f.request(t, "POST", "/_admin/api/plugins/test-plugin/disable", "", token)
@@ -469,3 +468,4 @@ func TestListPluginsShowsEnabledStatus(t *testing.T) {
 		t.Fatalf("expected 1 disabled plugin, got %d", disabledCount)
 	}
 }
+
