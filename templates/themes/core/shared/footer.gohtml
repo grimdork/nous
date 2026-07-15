@@ -1,4 +1,55 @@
 {{define "footer"}}
+{{if .CommentsEnabled}}
+<div id="nous-comments-container" class="container">
+  <div id="comments-collapsed" style="cursor:pointer; text-align:center; padding: 20px; border: 1px solid #ccc; margin-bottom: 20px;" onclick="nousComments.expand()">
+    <strong>Comments</strong> (Click to expand)
+  </div>
+  <div id="comments-content" style="display:none; margin-bottom: 20px;">
+    <div id="comments-list"></div>
+    <hr>
+    <form id="comment-form">
+      <input type="text" name="name" placeholder="Your Name" required><br>
+      <input type="email" name="email" placeholder="Your Email" required><br>
+      <textarea name="content" placeholder="Your Comment" required></textarea><br>
+      <button type="submit">Post Comment</button>
+    </form>
+  </div>
+</div>
+<script>
+var nousComments = {
+  expand: function() {
+    document.getElementById('comments-collapsed').style.display = 'none';
+    document.getElementById('comments-content').style.display = 'block';
+    this.fetch();
+  },
+  fetch: function() {
+    const path = window.location.pathname;
+    fetch('/api/comments?path=' + encodeURIComponent(path))
+      .then(res => res.json())
+      .then(data => {
+        const list = document.getElementById('comments-list');
+        list.innerHTML = '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
+      });
+  },
+  post: function(e) {
+    e.preventDefault();
+    const form = e.target;
+    const data = {
+      path: window.location.pathname,
+      name: form.name.value,
+      email: form.email.value,
+      content: form.content.value
+    };
+    fetch('/api/comments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    }).then(() => this.fetch());
+  }
+};
+document.getElementById('comment-form').onsubmit = nousComments.post;
+</script>
+{{end}}
 <footer>
   <div class="container">
     {{if .ShowFooter}}{{.SiteFooter}}{{else}}<p>&copy; {{.Site.Name}}</p>{{end}}

@@ -31,11 +31,26 @@ func ExportSite(db *database.DB, siteID int64) (*Export, error) {
 		return nil, fmt.Errorf("getting site: %w", err)
 	}
 
-	settings, _ := db.GetAllSettings(siteID)
-	categories, _ := db.ListCategories(siteID)
-	tags, _ := db.ListTags(siteID)
-	navbars, _ := db.ListNavbars(siteID)
-	sidebars, _ := db.ListSidebars(siteID)
+	settings, err := db.GetAllSettings(siteID)
+	if err != nil {
+		return nil, fmt.Errorf("getting settings: %w", err)
+	}
+	categories, err := db.ListCategories(siteID)
+	if err != nil {
+		return nil, fmt.Errorf("listing categories: %w", err)
+	}
+	tags, err := db.ListTags(siteID)
+	if err != nil {
+		return nil, fmt.Errorf("listing tags: %w", err)
+	}
+	navbars, err := db.ListNavbars(siteID)
+	if err != nil {
+		return nil, fmt.Errorf("listing navbars: %w", err)
+	}
+	sidebars, err := db.ListSidebars(siteID)
+	if err != nil {
+		return nil, fmt.Errorf("listing sidebars: %w", err)
+	}
 
 	pages, err := db.ListPages(siteID, "", "", 0, 10000)
 	if err != nil {
@@ -55,8 +70,14 @@ func ExportSite(db *database.DB, siteID int64) (*Export, error) {
 	for i, p := range pages {
 		pageIDs[i] = p.ID
 	}
-	catMap, _ := db.GetPagesCategories(pageIDs)
-	tagMap, _ := db.GetPagesTags(pageIDs)
+	catMap, err := db.GetPagesCategories(pageIDs)
+	if err != nil {
+		return nil, fmt.Errorf("getting page categories: %w", err)
+	}
+	tagMap, err := db.GetPagesTags(pageIDs)
+	if err != nil {
+		return nil, fmt.Errorf("getting page tags: %w", err)
+	}
 
 	for _, p := range pages {
 		pe := pageExport{Page: p}

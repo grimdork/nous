@@ -20,10 +20,10 @@ func (db *DB) CreateNavbar(name string, siteID int64, pageTypeFilter string) (*m
 	return n, nil
 }
 
-func (db *DB) GetNavbar(id int64) (*models.Navbar, error) {
+func (db *DB) GetNavbar(siteID, id int64) (*models.Navbar, error) {
 	n := &models.Navbar{}
 	err := db.QueryRowQ(
-		`SELECT id, site_id, name, page_type_filter, created_at FROM navbars WHERE id = ?`, id,
+		`SELECT id, site_id, name, page_type_filter, created_at FROM navbars WHERE id = ? AND site_id = ?`, id, siteID,
 	).Scan(&n.ID, &n.SiteID, &n.Name, &n.PageTypeFilter, &n.CreatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("getting navbar: %w", err)
@@ -51,10 +51,10 @@ func (db *DB) ListNavbars(siteID int64) ([]models.Navbar, error) {
 	return navs, rows.Err()
 }
 
-func (db *DB) UpdateNavbar(id int64, name, pageTypeFilter string) error {
+func (db *DB) UpdateNavbar(siteID, id int64, name, pageTypeFilter string) error {
 	_, err := db.ExecQ(
-		`UPDATE navbars SET name=?, page_type_filter=? WHERE id=?`,
-		name, pageTypeFilter, id,
+		`UPDATE navbars SET name=?, page_type_filter=? WHERE id=? AND site_id=?`,
+		name, pageTypeFilter, id, siteID,
 	)
 	if err != nil {
 		return fmt.Errorf("updating navbar: %w", err)
@@ -62,11 +62,14 @@ func (db *DB) UpdateNavbar(id int64, name, pageTypeFilter string) error {
 	return nil
 }
 
-func (db *DB) DeleteNavbar(id int64) error {
-	if _, err := db.ExecQ("DELETE FROM navbar_items WHERE navbar_id = ?", id); err != nil {
+func (db *DB) DeleteNavbar(siteID, id int64) error {
+	if _, err := db.ExecQ(
+		"DELETE FROM navbar_items WHERE navbar_id = ? AND navbar_id IN (SELECT id FROM navbars WHERE site_id = ?)",
+		id, siteID,
+	); err != nil {
 		return fmt.Errorf("deleting navbar items: %w", err)
 	}
-	_, err := db.ExecQ("DELETE FROM navbars WHERE id = ?", id)
+	_, err := db.ExecQ("DELETE FROM navbars WHERE id = ? AND site_id = ?", id, siteID)
 	if err != nil {
 		return fmt.Errorf("deleting navbar: %w", err)
 	}
@@ -110,22 +113,30 @@ func (db *DB) ListNavbarItems(navbarID int64) ([]models.NavbarItem, error) {
 	return items, rows.Err()
 }
 
-func (db *DB) DeleteNavbarItem(id int64) error {
-	if _, err := db.ExecQ("DELETE FROM navbar_items WHERE parent_id = ?", id); err != nil {
+func (db *DB) DeleteNavbarItem(siteID, id int64) error {
+	if _, err := db.ExecQ(
+		"DELETE FROM navbar_items WHERE parent_id = ? AND navbar_id IN (SELECT id FROM navbars WHERE site_id = ?)",
+		id, siteID,
+	); err != nil {
 		return fmt.Errorf("deleting child navbar items: %w", err)
 	}
-	_, err := db.ExecQ("DELETE FROM navbar_items WHERE id = ?", id)
+	_, err := db.ExecQ(
+		"DELETE FROM navbar_items WHERE id = ? AND navbar_id IN (SELECT id FROM navbars WHERE site_id = ?)",
+		id, siteID,
+	)
 	if err != nil {
 		return fmt.Errorf("deleting navbar item: %w", err)
 	}
 	return nil
 }
 
-func (db *DB) GetNavbarItem(id int64) (*models.NavbarItem, error) {
+func (db *DB) GetNavbarItem(siteID, id int64) (*models.NavbarItem, error) {
 	item := &models.NavbarItem{}
 	err := db.QueryRowQ(
-		`SELECT id, navbar_id, parent_id, label, url, page_id, sort_order, target, created_at
-		 FROM navbar_items WHERE id = ?`, id,
+		`SELECT ni.id, ni.navbar_id, ni.parent_id, ni.label, ni.url, ni.page_id, ni.sort_order, ni.target, ni.created_at
+		 FROM navbar_items ni
+		 JOIN navbars n ON n.id = ni.navbar_id
+		 WHERE ni.id = ? AND n.site_id = ?`, id, siteID,
 	).Scan(&item.ID, &item.NavbarID, &item.ParentID, &item.Label, &item.URL,
 		&item.PageID, &item.SortOrder, &item.Target, &item.CreatedAt)
 	if err != nil {
@@ -134,11 +145,11 @@ func (db *DB) GetNavbarItem(id int64) (*models.NavbarItem, error) {
 	return item, nil
 }
 
-func (db *DB) UpdateNavbarItem(item *models.NavbarItem) error {
+func (db *DB) UpdateNavbarItem(siteID int64, item *models.NavbarItem) error {
 	_, err := db.ExecQ(
 		`UPDATE navbar_items SET parent_id=?, label=?, url=?, page_id=?, sort_order=?, target=?
-		 WHERE id=?`,
-		item.ParentID, item.Label, item.URL, item.PageID, item.SortOrder, item.Target, item.ID,
+		 WHERE id=? AND navbar_id IN (SELECT id FROM navbars WHERE site_id=?)`,
+		item.ParentID, item.Label, item.URL, item.PageID, item.SortOrder, item.Target, item.ID, siteID,
 	)
 	if err != nil {
 		return fmt.Errorf("updating navbar item: %w", err)

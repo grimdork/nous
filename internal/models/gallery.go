@@ -9,6 +9,7 @@ type Gallery struct {
 	ThumbnailID *int64    `json:"thumbnail_id"`
 	CreatedAt   Timestamp `json:"created_at"`
 	UpdatedAt   Timestamp `json:"updated_at"`
+	CommentsEnabled bool    `json:"comments_enabled"`
 }
 
 type GalleryCategory struct {

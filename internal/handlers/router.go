@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/grimdork/climate/fx"
+	"github.com/grimdork/nous/internal/comments"
 	"github.com/grimdork/nous/internal/config"
 	"github.com/grimdork/nous/internal/database"
 	"github.com/grimdork/nous/internal/models"
@@ -31,15 +32,17 @@ type Handler struct {
 	tmpl      *template.Engine
 	publisher *publisher.Publisher
 	plugins   *plugin.Engine
+	comments  *comments.Service
 }
 
-func New(cfg *config.Config, db *database.DB, sessions *session.Store, tmpl *template.Engine, pub *publisher.Publisher) *Handler {
+func New(cfg *config.Config, db *database.DB, sessions *session.Store, tmpl *template.Engine, pub *publisher.Publisher, comm *comments.Service) *Handler {
 	h := &Handler{
 		cfg:       cfg,
 		db:        db,
 		sessions:  sessions,
 		tmpl:      tmpl,
 		publisher: pub,
+		comments:  comm,
 	}
 	h.auth = &authHandler{Handler: h}
 	return h
@@ -69,6 +72,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+		return
+	}
+
+	if strings.HasPrefix(rawPath, "/api/comments") {
+		h.serveComments(w, r)
 		return
 	}
 

@@ -14,10 +14,26 @@ import (
 	"github.com/grimdork/climate/fx"
 )
 
-func (h *Handler) exportTheme(w http.ResponseWriter, r *http.Request) {
-	name := r.URL.Query().Get("name")
+func safeThemeName(name string) (string, error) {
 	if name == "" {
-		badRequest(w, "Theme name required")
+		return "", fmt.Errorf("empty theme name")
+	}
+	if strings.Contains(name, "..") {
+		return "", fmt.Errorf("invalid theme name: %s", name)
+	}
+	if strings.ContainsAny(name, "/\\") {
+		return "", fmt.Errorf("invalid theme name: %s", name)
+	}
+	if strings.Contains(name, "\x00") {
+		return "", fmt.Errorf("invalid theme name")
+	}
+	return name, nil
+}
+
+func (h *Handler) exportTheme(w http.ResponseWriter, r *http.Request) {
+	name, err := safeThemeName(r.URL.Query().Get("name"))
+	if err != nil {
+		badRequest(w, "Invalid theme name")
 		return
 	}
 
@@ -30,9 +46,9 @@ func (h *Handler) exportTheme(w http.ResponseWriter, r *http.Request) {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 
-	err := filepath.Walk(themeDir, func(path string, fi os.FileInfo, err error) error {
-		if err != nil {
-			return err
+	err = filepath.Walk(themeDir, func(path string, fi os.FileInfo, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
 		}
 		if fi.IsDir() {
 			return nil
@@ -116,7 +132,13 @@ func (h *Handler) importTheme(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	themeDir := filepath.Join(h.cfg.DataDir, "themes", themeName)
+	safeName, err := safeThemeName(themeName)
+	if err != nil {
+		badRequest(w, "Invalid theme name in theme.json")
+		return
+	}
+
+	themeDir := filepath.Join(h.cfg.DataDir, "themes", safeName)
 	if _, err := os.Stat(themeDir); err == nil {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "Theme directory already exists"})
 		return

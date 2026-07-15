@@ -10,12 +10,12 @@ import (
 func (db *DB) CreateGallery(g *models.Gallery) (*models.Gallery, error) {
 	created := &models.Gallery{}
 	err := db.QueryRowQ(
-		`INSERT INTO galleries (site_id, title, slug, description, thumbnail_id)
-		 VALUES (?, ?, ?, ?, ?)
-		 RETURNING id, site_id, title, slug, description, thumbnail_id, created_at, updated_at`,
-		g.SiteID, g.Title, g.Slug, g.Description, g.ThumbnailID,
+		`INSERT INTO galleries (site_id, title, slug, description, thumbnail_id, comments_enabled)
+		 VALUES (?, ?, ?, ?, ?, ?)
+		 RETURNING id, site_id, title, slug, description, thumbnail_id, comments_enabled, created_at, updated_at`,
+		g.SiteID, g.Title, g.Slug, g.Description, g.ThumbnailID, g.CommentsEnabled,
 	).Scan(&created.ID, &created.SiteID, &created.Title, &created.Slug,
-		&created.Description, &created.ThumbnailID,
+		&created.Description, &created.ThumbnailID, &created.CommentsEnabled,
 		&created.CreatedAt, &created.UpdatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("creating gallery: %w", err)
@@ -23,13 +23,13 @@ func (db *DB) CreateGallery(g *models.Gallery) (*models.Gallery, error) {
 	return created, nil
 }
 
-func (db *DB) GetGallery(id int64) (*models.Gallery, error) {
+func (db *DB) GetGallery(siteID, id int64) (*models.Gallery, error) {
 	g := &models.Gallery{}
 	err := db.QueryRowQ(
-		`SELECT id, site_id, title, slug, description, thumbnail_id, created_at, updated_at
-		 FROM galleries WHERE id = ?`, id,
+		`SELECT id, site_id, title, slug, description, thumbnail_id, comments_enabled, created_at, updated_at
+		 FROM galleries WHERE id = ? AND site_id = ?`, id, siteID,
 	).Scan(&g.ID, &g.SiteID, &g.Title, &g.Slug,
-		&g.Description, &g.ThumbnailID,
+		&g.Description, &g.ThumbnailID, &g.CommentsEnabled,
 		&g.CreatedAt, &g.UpdatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("getting gallery: %w", err)
@@ -39,7 +39,7 @@ func (db *DB) GetGallery(id int64) (*models.Gallery, error) {
 
 func (db *DB) ListGalleries(siteID int64) ([]models.Gallery, error) {
 	rows, err := db.QueryQ(
-		`SELECT id, site_id, title, slug, description, thumbnail_id, created_at, updated_at
+		`SELECT id, site_id, title, slug, description, thumbnail_id, comments_enabled, created_at, updated_at
 		 FROM galleries WHERE site_id = ? ORDER BY created_at DESC`, siteID,
 	)
 	if err != nil {
@@ -51,7 +51,7 @@ func (db *DB) ListGalleries(siteID int64) ([]models.Gallery, error) {
 	for rows.Next() {
 		var g models.Gallery
 		if err := rows.Scan(&g.ID, &g.SiteID, &g.Title, &g.Slug,
-			&g.Description, &g.ThumbnailID,
+			&g.Description, &g.ThumbnailID, &g.CommentsEnabled,
 			&g.CreatedAt, &g.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("scanning gallery: %w", err)
 		}
@@ -60,11 +60,11 @@ func (db *DB) ListGalleries(siteID int64) ([]models.Gallery, error) {
 	return galleries, rows.Err()
 }
 
-func (db *DB) UpdateGallery(g *models.Gallery) error {
+func (db *DB) UpdateGallery(siteID int64, g *models.Gallery) error {
 	_, err := db.ExecQ(
-		`UPDATE galleries SET title=?, slug=?, description=?, thumbnail_id=?, updated_at=?
-		 WHERE id=?`,
-		g.Title, g.Slug, g.Description, g.ThumbnailID, models.TimestampNow(), g.ID,
+		`UPDATE galleries SET title=?, slug=?, description=?, thumbnail_id=?, comments_enabled=?, updated_at=?
+		 WHERE id=? AND site_id=?`,
+		g.Title, g.Slug, g.Description, g.ThumbnailID, g.CommentsEnabled, models.TimestampNow(), g.ID, siteID,
 	)
 	if err != nil {
 		return fmt.Errorf("updating gallery: %w", err)
@@ -72,8 +72,8 @@ func (db *DB) UpdateGallery(g *models.Gallery) error {
 	return nil
 }
 
-func (db *DB) DeleteGallery(id int64) error {
-	_, err := db.ExecQ("DELETE FROM galleries WHERE id = ?", id)
+func (db *DB) DeleteGallery(siteID, id int64) error {
+	_, err := db.ExecQ("DELETE FROM galleries WHERE id = ? AND site_id = ?", id, siteID)
 	if err != nil {
 		return fmt.Errorf("deleting gallery: %w", err)
 	}
@@ -154,8 +154,12 @@ func (db *DB) ListGalleryMedia(galleryID int64, categoryID *int64) ([]models.Gal
 	return items, rows.Err()
 }
 
-func (db *DB) RemoveGalleryMedia(id int64) error {
-	_, err := db.ExecQ("DELETE FROM gallery_media WHERE id = ?", id)
+func (db *DB) RemoveGalleryMedia(siteID, id int64) error {
+	_, err := db.ExecQ(
+		`DELETE FROM gallery_media WHERE id = ?
+		 AND gallery_id IN (SELECT id FROM galleries WHERE site_id = ?)`,
+		id, siteID,
+	)
 	if err != nil {
 		return fmt.Errorf("removing gallery media: %w", err)
 	}

@@ -24,7 +24,7 @@ func TestNavbarCRUD(t *testing.T) {
 		t.Fatalf("expected 1 navbar, got %d", len(items))
 	}
 
-	if err := db.DeleteNavbar(nav.ID); err != nil {
+	if err := db.DeleteNavbar(site.ID, nav.ID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -61,7 +61,7 @@ func TestNavbarItemCRUD(t *testing.T) {
 		t.Fatalf("expected 1 item, got %d", len(items))
 	}
 
-	if err := db.DeleteNavbarItem(item.ID); err != nil {
+	if err := db.DeleteNavbarItem(site.ID, item.ID); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -72,7 +72,7 @@ func TestGetNavbar(t *testing.T) {
 	site := createTestSite(t, db, u.ID)
 
 	nav, _ := db.CreateNavbar("Get Test", site.ID, "page")
-	got, err := db.GetNavbar(nav.ID)
+	got, err := db.GetNavbar(site.ID, nav.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,11 +90,11 @@ func TestUpdateNavbar(t *testing.T) {
 	site := createTestSite(t, db, u.ID)
 
 	nav, _ := db.CreateNavbar("Old", site.ID, "")
-	if err := db.UpdateNavbar(nav.ID, "New", "post"); err != nil {
+	if err := db.UpdateNavbar(site.ID, nav.ID, "New", "post"); err != nil {
 		t.Fatal(err)
 	}
 
-	got, _ := db.GetNavbar(nav.ID)
+	got, _ := db.GetNavbar(site.ID, nav.ID)
 	if got.Name != "New" || got.PageTypeFilter != "post" {
 		t.Fatalf("expected New/post, got %s/%s", got.Name, got.PageTypeFilter)
 	}
@@ -110,7 +110,7 @@ func TestGetNavbarItem(t *testing.T) {
 		NavbarID: nav.ID, Label: "About", URL: "/about", SortOrder: 1,
 	})
 
-	got, err := db.GetNavbarItem(item.ID)
+	got, err := db.GetNavbarItem(site.ID, item.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,11 +131,11 @@ func TestUpdateNavbarItem(t *testing.T) {
 
 	item.Label = "New"
 	item.URL = "/new"
-	if err := db.UpdateNavbarItem(item); err != nil {
+	if err := db.UpdateNavbarItem(site.ID, item); err != nil {
 		t.Fatal(err)
 	}
 
-	got, _ := db.GetNavbarItem(item.ID)
+	got, _ := db.GetNavbarItem(site.ID, item.ID)
 	if got.Label != "New" || got.URL != "/new" {
 		t.Fatalf("expected New//new, got %s/%s", got.Label, got.URL)
 	}

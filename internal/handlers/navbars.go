@@ -17,7 +17,7 @@ func (h *Handler) handleNavbars(w http.ResponseWriter, r *http.Request, idStr st
 	case "GET":
 		if idStr != "" {
 			id, _ := strconv.ParseInt(idStr, 10, 64)
-			nav, err := h.db.GetNavbar(id)
+			nav, err := h.db.GetNavbar(siteID, id)
 			if err != nil {
 				notFound(w, "Navbar")
 				return
@@ -60,7 +60,7 @@ func (h *Handler) handleNavbars(w http.ResponseWriter, r *http.Request, idStr st
 		if !decodeJSON(w, r, &body) {
 			return
 		}
-		if err := h.db.UpdateNavbar(id, body.Name, body.PageTypeFilter); err != nil {
+		if err := h.db.UpdateNavbar(siteID, id, body.Name, body.PageTypeFilter); err != nil {
 			serverError(w, err)
 			return
 		}
@@ -71,7 +71,7 @@ func (h *Handler) handleNavbars(w http.ResponseWriter, r *http.Request, idStr st
 		if !ok {
 			return
 		}
-		if err := h.db.DeleteNavbar(id); err != nil {
+		if err := h.db.DeleteNavbar(siteID, id); err != nil {
 			serverError(w, err)
 			return
 		}
@@ -91,7 +91,7 @@ func (h *Handler) handleNavbarItems(w http.ResponseWriter, r *http.Request, idSt
 	case "GET":
 		if idStr != "" {
 			id, _ := strconv.ParseInt(idStr, 10, 64)
-			item, err := h.db.GetNavbarItem(id)
+			item, err := h.db.GetNavbarItem(siteID, id)
 			if err != nil {
 				notFound(w, "Navbar item")
 				return
@@ -102,6 +102,11 @@ func (h *Handler) handleNavbarItems(w http.ResponseWriter, r *http.Request, idSt
 		navbarID, _ := strconv.ParseInt(r.URL.Query().Get("navbar_id"), 10, 64)
 		if navbarID == 0 {
 			badRequest(w, "navbar_id required")
+			return
+		}
+		// Verify the navbar belongs to the current site
+		if _, err := h.db.GetNavbar(siteID, navbarID); err != nil {
+			notFound(w, "Navbar")
 			return
 		}
 		items, err := h.db.ListNavbarItems(navbarID)
@@ -126,6 +131,11 @@ func (h *Handler) handleNavbarItems(w http.ResponseWriter, r *http.Request, idSt
 		}
 		if body.Label == "" {
 			badRequest(w, "Label is required")
+			return
+		}
+		// Verify the navbar belongs to the current site
+		if _, err := h.db.GetNavbar(siteID, body.NavbarID); err != nil {
+			notFound(w, "Navbar")
 			return
 		}
 		item := &models.NavbarItem{
@@ -161,7 +171,7 @@ func (h *Handler) handleNavbarItems(w http.ResponseWriter, r *http.Request, idSt
 		if !decodeJSON(w, r, &body) {
 			return
 		}
-		item, err := h.db.GetNavbarItem(id)
+		item, err := h.db.GetNavbarItem(siteID, id)
 		if err != nil {
 			notFound(w, "Navbar item")
 			return
@@ -176,7 +186,7 @@ func (h *Handler) handleNavbarItems(w http.ResponseWriter, r *http.Request, idSt
 		item.PageID = body.PageID
 		item.SortOrder = body.SortOrder
 		item.Target = body.Target
-		if err := h.db.UpdateNavbarItem(item); err != nil {
+		if err := h.db.UpdateNavbarItem(siteID, item); err != nil {
 			serverError(w, err)
 			return
 		}
@@ -188,7 +198,7 @@ func (h *Handler) handleNavbarItems(w http.ResponseWriter, r *http.Request, idSt
 		if !ok {
 			return
 		}
-		if err := h.db.DeleteNavbarItem(id); err != nil {
+		if err := h.db.DeleteNavbarItem(siteID, id); err != nil {
 			serverError(w, err)
 			return
 		}

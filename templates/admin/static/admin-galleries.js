@@ -70,11 +70,13 @@ function showGalleryForm(id, gallery) {
 async function saveGallery(id) {
   var title = document.getElementById('gallery-title').value;
   if (!title) { showToast('Title is required'); return; }
-  var body = {
-    title: title,
-    slug: document.getElementById('gallery-slug').value,
-    description: document.getElementById('gallery-desc').value,
-  };
+	var body = {
+	  title: title,
+	  slug: document.getElementById('gallery-slug').value,
+	  description: document.getElementById('gallery-desc').value,
+	  comments_enabled: document.getElementById('gallery-comments-enabled').checked,
+	};
+
   var method = id > 0 ? 'PUT' : 'POST';
   var url = id > 0 ? AdminPath + 'api/galleries/' + id : AdminPath + 'api/galleries';
   var res = await apiFetch(url, { method: method, body: JSON.stringify(body) });

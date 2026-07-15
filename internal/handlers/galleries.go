@@ -17,7 +17,7 @@ func (h *Handler) handleGalleries(w http.ResponseWriter, r *http.Request, idStr 
 	case "GET":
 		if idStr != "" {
 			id, _ := strconv.ParseInt(idStr, 10, 64)
-			g, err := h.db.GetGallery(id)
+			g, err := h.db.GetGallery(siteID, id)
 			if err != nil {
 				notFound(w, "Gallery")
 				return
@@ -65,7 +65,7 @@ func (h *Handler) handleGalleries(w http.ResponseWriter, r *http.Request, idStr 
 		if !ok {
 			return
 		}
-		g, err := h.db.GetGallery(id)
+		g, err := h.db.GetGallery(siteID, id)
 		if err != nil {
 			notFound(w, "Gallery")
 			return
@@ -87,7 +87,7 @@ func (h *Handler) handleGalleries(w http.ResponseWriter, r *http.Request, idStr 
 		}
 		g.Description = body.Description
 		g.ThumbnailID = body.ThumbnailID
-		if err := h.db.UpdateGallery(g); err != nil {
+		if err := h.db.UpdateGallery(siteID, g); err != nil {
 			serverError(w, err)
 			return
 		}
@@ -99,7 +99,7 @@ func (h *Handler) handleGalleries(w http.ResponseWriter, r *http.Request, idStr 
 		if !ok {
 			return
 		}
-		if err := h.db.DeleteGallery(id); err != nil {
+		if err := h.db.DeleteGallery(siteID, id); err != nil {
 			serverError(w, err)
 			return
 		}
@@ -121,6 +121,10 @@ func (h *Handler) handleGalleryMedia(w http.ResponseWriter, r *http.Request, idS
 		galleryID, _ := strconv.ParseInt(r.URL.Query().Get("gallery_id"), 10, 64)
 		if galleryID == 0 {
 			badRequest(w, "gallery_id required")
+			return
+		}
+		if _, err := h.db.GetGallery(siteID, galleryID); err != nil {
+			notFound(w, "Gallery")
 			return
 		}
 		var categoryID *int64
@@ -161,6 +165,10 @@ func (h *Handler) handleGalleryMedia(w http.ResponseWriter, r *http.Request, idS
 			badRequest(w, "gallery_id and media_id required")
 			return
 		}
+		if _, err := h.db.GetGallery(siteID, gid); err != nil {
+			notFound(w, "Gallery")
+			return
+		}
 		gm := &models.GalleryMedia{
 			GalleryID:  gid,
 			CategoryID: body.CategoryID,
@@ -181,7 +189,7 @@ func (h *Handler) handleGalleryMedia(w http.ResponseWriter, r *http.Request, idS
 		if !ok {
 			return
 		}
-		if err := h.db.RemoveGalleryMedia(id); err != nil {
+		if err := h.db.RemoveGalleryMedia(siteID, id); err != nil {
 			serverError(w, err)
 			return
 		}

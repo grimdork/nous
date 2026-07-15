@@ -20,11 +20,11 @@ func (db *DB) CreateCategory(name, slug, description string, siteID int64, paren
 	return c, nil
 }
 
-func (db *DB) GetCategory(id int64) (*models.Category, error) {
+func (db *DB) GetCategory(siteID, id int64) (*models.Category, error) {
 	c := &models.Category{}
 	err := db.QueryRowQ(
 		`SELECT id, site_id, name, slug, description, parent_id, sort_order
-		 FROM categories WHERE id = ?`, id,
+		 FROM categories WHERE id = ? AND site_id = ?`, id, siteID,
 	).Scan(&c.ID, &c.SiteID, &c.Name, &c.Slug, &c.Description, &c.ParentID, &c.SortOrder)
 	if err != nil {
 		return nil, fmt.Errorf("getting category: %w", err)
@@ -53,10 +53,10 @@ func (db *DB) ListCategories(siteID int64) ([]models.Category, error) {
 	return cats, rows.Err()
 }
 
-func (db *DB) UpdateCategory(id int64, name, slug, description string, parentID *int64, sortOrder int) error {
+func (db *DB) UpdateCategory(siteID, id int64, name, slug, description string, parentID *int64, sortOrder int) error {
 	_, err := db.ExecQ(
-		`UPDATE categories SET name=?, slug=?, description=?, parent_id=?, sort_order=? WHERE id=?`,
-		name, slug, description, parentID, sortOrder, id,
+		`UPDATE categories SET name=?, slug=?, description=?, parent_id=?, sort_order=? WHERE id=? AND site_id=?`,
+		name, slug, description, parentID, sortOrder, id, siteID,
 	)
 	if err != nil {
 		return fmt.Errorf("updating category: %w", err)
@@ -64,19 +64,22 @@ func (db *DB) UpdateCategory(id int64, name, slug, description string, parentID 
 	return nil
 }
 
-func (db *DB) UpdateCategorySortOrder(id int64, sortOrder int) error {
-	_, err := db.ExecQ(`UPDATE categories SET sort_order=? WHERE id=?`, sortOrder, id)
+func (db *DB) UpdateCategorySortOrder(siteID, id int64, sortOrder int) error {
+	_, err := db.ExecQ(`UPDATE categories SET sort_order=? WHERE id=? AND site_id=?`, sortOrder, id, siteID)
 	if err != nil {
 		return fmt.Errorf("updating category sort order: %w", err)
 	}
 	return nil
 }
 
-func (db *DB) DeleteCategory(id int64) error {
-	if _, err := db.ExecQ("DELETE FROM page_categories WHERE category_id = ?", id); err != nil {
+func (db *DB) DeleteCategory(siteID, id int64) error {
+	if _, err := db.ExecQ(
+		`DELETE FROM page_categories WHERE category_id = ? AND category_id IN (SELECT id FROM categories WHERE site_id = ?)`,
+		id, siteID,
+	); err != nil {
 		return fmt.Errorf("deleting page category associations: %w", err)
 	}
-	_, err := db.ExecQ("DELETE FROM categories WHERE id = ?", id)
+	_, err := db.ExecQ("DELETE FROM categories WHERE id = ? AND site_id = ?", id, siteID)
 	if err != nil {
 		return fmt.Errorf("deleting category: %w", err)
 	}

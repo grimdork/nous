@@ -138,7 +138,7 @@ func (p *Publisher) PublishPage(page *models.Page) error {
 
 	var galleryData *GalleryTemplateData
 	if page.Type == "gallery" && page.GalleryID != nil {
-		g, err := p.db.GetGallery(*page.GalleryID)
+		g, err := p.db.GetGallery(page.SiteID, *page.GalleryID)
 		if err != nil {
 			fx.Flogln(os.Stderr, "Error loading gallery {} for page {}: {}", *page.GalleryID, page.ID, err)
 		} else {
@@ -224,6 +224,7 @@ func (p *Publisher) PublishPage(page *models.Page) error {
 		"Title":           page.Title,
 		"GalleryData":     galleryData,
 		"CurrentURL":      currentURL,
+		"CommentsEnabled": page.CommentsEnabled,
 	}
 
 	catNav := p.loadCategoryNav(siteID)

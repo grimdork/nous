@@ -27,6 +27,7 @@ type Page struct {
 	CreatedAt            Timestamp  `json:"created_at"`
 	UpdatedAt            Timestamp  `json:"updated_at"`
 	CategoryIDs          []int64    `json:"category_ids,omitempty"`
+	CommentsEnabled      bool       `json:"comments_enabled"`
 }
 
 func (p *Page) SidebarModeOrDefault() string {

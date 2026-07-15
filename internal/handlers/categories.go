@@ -17,7 +17,7 @@ func (h *Handler) handleCategories(w http.ResponseWriter, r *http.Request, idStr
 	case "GET":
 		if idStr != "" {
 			id, _ := strconv.ParseInt(idStr, 10, 64)
-			cat, err := h.db.GetCategory(id)
+			cat, err := h.db.GetCategory(siteID, id)
 			if err != nil {
 				notFound(w, "Category")
 				return
@@ -53,7 +53,7 @@ func (h *Handler) handleCategories(w http.ResponseWriter, r *http.Request, idStr
 		if !decodeJSON(w, r, &c) {
 			return
 		}
-		if err := h.db.UpdateCategory(id, c.Name, c.Slug, c.Description, c.ParentID, c.SortOrder); err != nil {
+		if err := h.db.UpdateCategory(siteID, id, c.Name, c.Slug, c.Description, c.ParentID, c.SortOrder); err != nil {
 			serverError(w, err)
 			return
 		}
@@ -70,7 +70,7 @@ func (h *Handler) handleCategories(w http.ResponseWriter, r *http.Request, idStr
 		if !decodeJSON(w, r, &reorderBody) {
 			return
 		}
-		if err := h.db.UpdateCategorySortOrder(id, reorderBody.SortOrder); err != nil {
+		if err := h.db.UpdateCategorySortOrder(siteID, id, reorderBody.SortOrder); err != nil {
 			serverError(w, err)
 			return
 		}
@@ -81,7 +81,7 @@ func (h *Handler) handleCategories(w http.ResponseWriter, r *http.Request, idStr
 		if !ok {
 			return
 		}
-		if err := h.db.DeleteCategory(id); err != nil {
+		if err := h.db.DeleteCategory(siteID, id); err != nil {
 			serverError(w, err)
 			return
 		}

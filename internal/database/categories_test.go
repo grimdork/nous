@@ -16,7 +16,7 @@ func TestCreateAndGetCategory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := db.GetCategory(cat.ID)
+	got, err := db.GetCategory(site.ID, cat.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,11 +48,11 @@ func TestUpdateCategory(t *testing.T) {
 	site := createTestSite(t, db, u.ID)
 
 	cat, _ := db.CreateCategory("Old", "old", "", site.ID, nil, 0)
-	if err := db.UpdateCategory(cat.ID, "New", "new", "updated", nil, 0); err != nil {
+	if err := db.UpdateCategory(site.ID, cat.ID, "New", "new", "updated", nil, 0); err != nil {
 		t.Fatal(err)
 	}
 
-	got, _ := db.GetCategory(cat.ID)
+	got, _ := db.GetCategory(site.ID, cat.ID)
 	if got.Name != "New" || got.Slug != "new" {
 		t.Fatalf("expected New/new, got %s/%s", got.Name, got.Slug)
 	}
@@ -64,11 +64,11 @@ func TestUpdateCategorySortOrder(t *testing.T) {
 	site := createTestSite(t, db, u.ID)
 
 	cat, _ := db.CreateCategory("C", "c", "", site.ID, nil, 5)
-	if err := db.UpdateCategorySortOrder(cat.ID, 10); err != nil {
+	if err := db.UpdateCategorySortOrder(site.ID, cat.ID, 10); err != nil {
 		t.Fatal(err)
 	}
 
-	got, _ := db.GetCategory(cat.ID)
+	got, _ := db.GetCategory(site.ID, cat.ID)
 	if got.SortOrder != 10 {
 		t.Fatalf("expected sort_order 10, got %d", got.SortOrder)
 	}
@@ -215,11 +215,11 @@ func TestDeleteCategory(t *testing.T) {
 	site := createTestSite(t, db, u.ID)
 
 	cat, _ := db.CreateCategory("To Delete", "to-delete", "", site.ID, nil, 0)
-	if err := db.DeleteCategory(cat.ID); err != nil {
+	if err := db.DeleteCategory(site.ID, cat.ID); err != nil {
 		t.Fatal(err)
 	}
 
-	_, err := db.GetCategory(cat.ID)
+	_, err := db.GetCategory(site.ID, cat.ID)
 	if err == nil {
 		t.Fatal("expected error after delete")
 	}

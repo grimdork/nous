@@ -252,7 +252,10 @@ func schemaModule(db *database.DB, pluginID string) map[string]tengo.Object {
 			if err != nil {
 				return &tengo.Error{Value: &tengo.String{Value: err.Error()}}, nil
 			}
-			affected, _ := result.RowsAffected()
+			affected, err := result.RowsAffected()
+			if err != nil {
+				affected = 0
+			}
 			return &tengo.Int{Value: affected}, nil
 		}},
 	}

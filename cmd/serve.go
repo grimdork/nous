@@ -8,6 +8,7 @@ import (
 	"syscall"
 
 	"github.com/grimdork/climate/fx"
+	"github.com/grimdork/nous/internal/comments"
 	"github.com/grimdork/nous/internal/config"
 	"github.com/grimdork/nous/internal/database"
 	"github.com/grimdork/nous/internal/handlers"
@@ -24,7 +25,17 @@ func Serve(cfg *config.Config, db *database.DB, nousVersion string) error {
 
 	tmpl := template.New(templates.Core, cfg.DataDir)
 	pub := publisher.New(db, tmpl, cfg.DataDir)
-	h := handlers.New(cfg, db, sessions, tmpl, pub)
+
+	comm, err := comments.New(db, db.Driver, cfg.DSN)
+	if err != nil {
+		return err
+	}
+	defer comm.Close()
+	if err := comm.Migrate(http.DefaultClient.Context()); err != nil { // Rough context, will fix later
+		return err
+	}
+
+	h := handlers.New(cfg, db, sessions, tmpl, pub, comm)
 
 	pe, err := plugin.NewEngine(cfg, db)
 	if err != nil {

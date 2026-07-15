@@ -26,7 +26,7 @@ func TestCreateAndGetGallery(t *testing.T) {
 		t.Fatalf("expected Test Gallery, got %s", g.Title)
 	}
 
-	got, err := db.GetGallery(g.ID)
+	got, err := db.GetGallery(site.ID, g.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,11 +59,11 @@ func TestUpdateGallery(t *testing.T) {
 
 	g, _ := db.CreateGallery(&models.Gallery{SiteID: site.ID, Title: "Original", Slug: "orig"})
 	g.Title = "Updated"
-	if err := db.UpdateGallery(g); err != nil {
+	if err := db.UpdateGallery(site.ID, g); err != nil {
 		t.Fatal(err)
 	}
 
-	got, _ := db.GetGallery(g.ID)
+	got, _ := db.GetGallery(site.ID, g.ID)
 	if got.Title != "Updated" {
 		t.Fatalf("expected Updated, got %s", got.Title)
 	}
@@ -75,11 +75,11 @@ func TestDeleteGallery(t *testing.T) {
 	site := createTestSite(t, db, u.ID)
 
 	g, _ := db.CreateGallery(&models.Gallery{SiteID: site.ID, Title: "To Delete", Slug: "to-delete"})
-	if err := db.DeleteGallery(g.ID); err != nil {
+	if err := db.DeleteGallery(site.ID, g.ID); err != nil {
 		t.Fatal(err)
 	}
 
-	_, err := db.GetGallery(g.ID)
+	_, err := db.GetGallery(site.ID, g.ID)
 	if err == nil {
 		t.Fatal("expected error after delete")
 	}
@@ -136,7 +136,7 @@ func TestRemoveGalleryMedia(t *testing.T) {
 	})
 	gm, _ := db.AddGalleryMedia(&models.GalleryMedia{GalleryID: g.ID, MediaID: med.ID, SortOrder: 1})
 
-	if err := db.RemoveGalleryMedia(gm.ID); err != nil {
+	if err := db.RemoveGalleryMedia(site.ID, gm.ID); err != nil {
 		t.Fatal(err)
 	}
 

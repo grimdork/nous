@@ -210,7 +210,10 @@ func (e *Engine) CopyEmbeddedTheme(name, dstDir string) error {
 		if err != nil {
 			return err
 		}
-		relPath, _ := filepath.Rel(prefix, path)
+		relPath, err := filepath.Rel(prefix, path)
+		if err != nil {
+			return err
+		}
 		if relPath == "." {
 			return nil
 		}

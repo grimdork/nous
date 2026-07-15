@@ -218,11 +218,15 @@ function showPageForm(id, page) {
   html += '<div class="form-group"><label>Title</label><input id="page-title" class="pure-input-1" value="' + esc(page.title || '') + '"></div>' +
     '<div class="form-group"><label>Slug</label><input id="page-slug" class="pure-input-1" value="' + esc(page.slug || '') + '"></div>';
 
-  html += '<div class="form-group-inline"><label class="checkbox-label">' +
-    '<input type="checkbox" id="page-show-navbar"' + (page.show_navbar !== false ? ' checked' : '') + '> Show navbar</label></div>';
+	html += '<div class="form-group-inline"><label class="checkbox-label">' +
+	  '<input type="checkbox" id="page-show-navbar"' + (page.show_navbar !== false ? ' checked' : '') + '> Show navbar</label></div>';
+	
+	html += '<div class="form-group-inline"><label class="checkbox-label">' +
+	  '<input type="checkbox" id="page-is-home"' + (page.is_home ? ' checked' : '') + '> Front Page</label></div>';
 
-  html += '<div class="form-group-inline"><label class="checkbox-label">' +
-    '<input type="checkbox" id="page-is-home"' + (page.is_home ? ' checked' : '') + '> Front Page</label></div>';
+	html += '<div class="form-group-inline"><label class="checkbox-label">' +
+	  '<input type="checkbox" id="page-comments-enabled"' + (page.comments_enabled ? ' checked' : '') + '> Enable Comments</label></div>';
+
 
   var sidebarMode = page.sidebar_mode || (initialType === 'blog' ? 'blog' : 'categories');
   html += '<div style="margin-bottom:1rem"><label style="display:block;font-weight:600;font-size:0.8125rem;margin-bottom:0.25rem">Sidebar</label><div>';
@@ -434,10 +438,14 @@ async function savePageFromWizard(id, publish) {
   if (layoutVal) body.gallery_type = layoutVal;
   if (galleryIdVal) body.gallery_id = galleryIdVal;
 
-  var isHomeCheck = document.getElementById('page-is-home');
-  if (isHomeCheck) body.is_home = isHomeCheck.checked;
+	var isHomeCheck = document.getElementById('page-is-home');
+	if (isHomeCheck) body.is_home = isHomeCheck.checked;
 
-  var sidebarRadios = document.getElementsByName('sidebar-mode');
+	var commentsCheck = document.getElementById('page-comments-enabled');
+	if (commentsCheck) body.comments_enabled = commentsCheck.checked;
+	
+	var sidebarRadios = document.getElementsByName('sidebar-mode');
+
   for (var i = 0; i < sidebarRadios.length; i++) {
     if (sidebarRadios[i].checked) { body.sidebar_mode = sidebarRadios[i].value; break; }
   }

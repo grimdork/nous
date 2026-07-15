@@ -9,14 +9,14 @@ import (
 func (db *DB) CreatePage(p *models.Page) (*models.Page, error) {
 	created := &models.Page{}
 	err := db.QueryRowQ(
-		`INSERT INTO pages (site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		 RETURNING id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, published_at, created_at, updated_at`,
-		p.SiteID, p.Type, p.Title, p.Slug, p.Path, p.IsHome, p.Content, p.FeaturedMediaID, p.GalleryID, p.GalleryType, p.AuthorID, p.Status, p.Template, p.AttributionProfileID, p.ShowNavbar, p.SidebarMode, p.AttachmentsTitle, p.SidebarPos, p.BlogStyle, p.PostsPerPage, p.Meta,
+		`INSERT INTO pages (site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, comments_enabled)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 RETURNING id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, comments_enabled, published_at, created_at, updated_at`,
+		p.SiteID, p.Type, p.Title, p.Slug, p.Path, p.IsHome, p.Content, p.FeaturedMediaID, p.GalleryID, p.GalleryType, p.AuthorID, p.Status, p.Template, p.AttributionProfileID, p.ShowNavbar, p.SidebarMode, p.AttachmentsTitle, p.SidebarPos, p.BlogStyle, p.PostsPerPage, p.Meta, p.CommentsEnabled,
 	).Scan(&created.ID, &created.SiteID, &created.Type, &created.Title, &created.Slug,
 		&created.Path, &created.IsHome,
 		&created.Content, &created.FeaturedMediaID, &created.GalleryID, &created.GalleryType, &created.AuthorID,
-		&created.Status, &created.Template, &created.AttributionProfileID, &created.ShowNavbar, &created.SidebarMode, &created.AttachmentsTitle, &created.SidebarPos, &created.BlogStyle, &created.PostsPerPage, &created.Meta, &created.PublishedAt, &created.CreatedAt, &created.UpdatedAt)
+		&created.Status, &created.Template, &created.AttributionProfileID, &created.ShowNavbar, &created.SidebarMode, &created.AttachmentsTitle, &created.SidebarPos, &created.BlogStyle, &created.PostsPerPage, &created.Meta, &created.CommentsEnabled, &created.PublishedAt, &created.CreatedAt, &created.UpdatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("creating page: %w", err)
 	}
@@ -34,13 +34,13 @@ func scanPage(rows interface {
 	return rows.Scan(&p.ID, &p.SiteID, &p.Type, &p.Title, &p.Slug,
 		&p.Path, &p.IsHome,
 		&p.Content, &p.FeaturedMediaID, &p.GalleryID, &p.GalleryType, &p.AuthorID,
-		&p.Status, &p.Template, &p.AttributionProfileID, &p.ShowNavbar, &p.SidebarMode, &p.AttachmentsTitle, &p.SidebarPos, &p.BlogStyle, &p.PostsPerPage, &p.Meta, &p.PublishedAt, &p.CreatedAt, &p.UpdatedAt)
+		&p.Status, &p.Template, &p.AttributionProfileID, &p.ShowNavbar, &p.SidebarMode, &p.AttachmentsTitle, &p.SidebarPos, &p.BlogStyle, &p.PostsPerPage, &p.Meta, &p.CommentsEnabled, &p.PublishedAt, &p.CreatedAt, &p.UpdatedAt)
 }
 
 func (db *DB) GetPage(siteID int64, id int64) (*models.Page, error) {
 	p := &models.Page{}
 	err := db.QueryRowQ(
-		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, published_at, created_at, updated_at
+		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, comments_enabled, published_at, created_at, updated_at
 		 FROM pages WHERE site_id = ? AND id = ?`, siteID, id,
 	)
 	if err := scanPage(err, p); err != nil {
@@ -52,7 +52,7 @@ func (db *DB) GetPage(siteID int64, id int64) (*models.Page, error) {
 func (db *DB) GetPageBySlug(siteID int64, slug string) (*models.Page, error) {
 	p := &models.Page{}
 	err := db.QueryRowQ(
-		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, published_at, created_at, updated_at
+		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, comments_enabled, published_at, created_at, updated_at
 		 FROM pages WHERE site_id = ? AND slug = ?`, siteID, slug,
 	)
 	if err := scanPage(err, p); err != nil {
@@ -64,7 +64,7 @@ func (db *DB) GetPageBySlug(siteID int64, slug string) (*models.Page, error) {
 func (db *DB) GetHomePage(siteID int64) (*models.Page, error) {
 	p := &models.Page{}
 	err := db.QueryRowQ(
-		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, published_at, created_at, updated_at
+		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, comments_enabled, published_at, created_at, updated_at
 		 FROM pages WHERE site_id = ? AND is_home = 1 AND status = 'published' ORDER BY updated_at DESC LIMIT 1`, siteID,
 	)
 	if err := scanPage(err, p); err != nil {
@@ -92,7 +92,7 @@ func (db *DB) ListPages(siteID int64, pageType, status string, offset, limit int
 	args = append(args, limit, offset)
 
 	rows, err := db.QueryQ(
-		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, published_at, created_at, updated_at
+		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, comments_enabled, published_at, created_at, updated_at
 		 FROM pages WHERE `+where+` ORDER BY is_home DESC, created_at DESC LIMIT ? OFFSET ?`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("listing pages: %w", err)
@@ -112,9 +112,9 @@ func (db *DB) ListPages(siteID int64, pageType, status string, offset, limit int
 
 func (db *DB) UpdatePage(p *models.Page) error {
 	_, err := db.ExecQ(
-		`UPDATE pages SET type=?, title=?, slug=?, path=?, is_home=?, content=?, featured_media_id=?, gallery_id=?, gallery_type=?, status=?, template=?, attribution_profile_id=?, show_navbar=?, sidebar_mode=?, attachments_title=?, sidebar_pos=?, blog_style=?, posts_per_page=?, meta=?, published_at=?, updated_at=?
+		`UPDATE pages SET type=?, title=?, slug=?, path=?, is_home=?, content=?, featured_media_id=?, gallery_id=?, gallery_type=?, status=?, template=?, attribution_profile_id=?, show_navbar=?, sidebar_mode=?, attachments_title=?, sidebar_pos=?, blog_style=?, posts_per_page=?, meta=?, comments_enabled=?, published_at=?, updated_at=?
 		 WHERE id=?`,
-		p.Type, p.Title, p.Slug, p.Path, p.IsHome, p.Content, p.FeaturedMediaID, p.GalleryID, p.GalleryType, p.Status, p.Template, p.AttributionProfileID, p.ShowNavbar, p.SidebarMode, p.AttachmentsTitle, p.SidebarPos, p.BlogStyle, p.PostsPerPage, p.Meta, p.PublishedAt, models.TimestampNow(), p.ID,
+		p.Type, p.Title, p.Slug, p.Path, p.IsHome, p.Content, p.FeaturedMediaID, p.GalleryID, p.GalleryType, p.Status, p.Template, p.AttributionProfileID, p.ShowNavbar, p.SidebarMode, p.AttachmentsTitle, p.SidebarPos, p.BlogStyle, p.PostsPerPage, p.Meta, p.CommentsEnabled, p.PublishedAt, models.TimestampNow(), p.ID,
 	)
 	if err != nil {
 		return fmt.Errorf("updating page: %w", err)
