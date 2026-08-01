@@ -70,7 +70,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if err := h.db.Ping(); err != nil {
 			w.WriteHeader(http.StatusServiceUnavailable)
-			json.NewEncoder(w).Encode(map[string]string{"status": "error", "error": err.Error()})
+			fx.Flogln(os.Stderr, "health check failed: {}", err)
+			json.NewEncoder(w).Encode(map[string]string{"status": "error", "error": "Service unavailable"})
 			return
 		}
 		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
@@ -141,7 +142,8 @@ func (h *Handler) serveAdminIndex(w http.ResponseWriter, r *http.Request) {
 		"ShowSites": !h.cfg.SingleSite,
 	})
 	if err != nil {
-		http.Error(w, "Template error: "+err.Error(), http.StatusInternalServerError)
+		fx.Flogln(os.Stderr, "admin template error: {}", err)
+		http.Error(w, "Template error", http.StatusInternalServerError)
 	}
 }
 
@@ -219,15 +221,6 @@ func contextWithUser(r *http.Request, user *models.User) *http.Request {
 }
 
 func clientIP(r *http.Request) string {
-	if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
-		if i := strings.IndexByte(fwd, ','); i > 0 {
-			return strings.TrimSpace(fwd[:i])
-		}
-		return strings.TrimSpace(fwd)
-	}
-	if rip := r.Header.Get("X-Real-IP"); rip != "" {
-		return rip
-	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr

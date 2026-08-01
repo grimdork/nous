@@ -3,7 +3,6 @@ package cmd
 import (
 	"context"
 	"net/http"
-	_ "net/http/pprof"
 	"os"
 	"os/signal"
 	"syscall"
@@ -61,11 +60,6 @@ func Serve(cfg *config.Config, db *database.DB, nousVersion string) error {
 	blocker := handlers.NewIPBlocker(db)
 
 	mux := http.NewServeMux()
-	mux.Handle("/debug/pprof/", http.DefaultServeMux)
-	mux.Handle("/debug/pprof/cmdline", http.DefaultServeMux)
-	mux.Handle("/debug/pprof/profile", http.DefaultServeMux)
-	mux.Handle("/debug/pprof/symbol", http.DefaultServeMux)
-	mux.Handle("/debug/pprof/trace", http.DefaultServeMux)
 	mux.Handle("/", h)
 
 	var handler http.Handler = mux

@@ -51,7 +51,7 @@ func (h *Handler) handleAPIKeys(w http.ResponseWriter, r *http.Request, idStr st
 		if !decodeJSON(w, r, &body) {
 			return
 		}
-		if err := h.db.ToggleAPIKey(id, body.Enabled); err != nil {
+		if err := h.db.ToggleAPIKey(siteID, id, body.Enabled); err != nil {
 			serverError(w, err)
 			return
 		}
@@ -62,7 +62,7 @@ func (h *Handler) handleAPIKeys(w http.ResponseWriter, r *http.Request, idStr st
 		if !ok {
 			return
 		}
-		if err := h.db.DeleteAPIKey(id); err != nil {
+		if err := h.db.DeleteAPIKey(siteID, id); err != nil {
 			serverError(w, err)
 			return
 		}

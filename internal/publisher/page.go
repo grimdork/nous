@@ -220,7 +220,7 @@ func (p *Publisher) PublishPage(page *models.Page) error {
 		"Settings":        settings,
 		"NavbarWithItems": navData,
 		"Sidebars":        sidebarData,
-		"Content":         template.HTML(content),
+		"Content":         template.HTML(sanitizeHTML(content)),
 		"Title":           page.Title,
 		"GalleryData":     galleryData,
 		"CurrentURL":      currentURL,
@@ -273,6 +273,7 @@ func (p *Publisher) PublishPage(page *models.Page) error {
 		}
 		sb.WriteString(`</ul></div>`)
 		page.Content = strings.ReplaceAll(page.Content, "[attachments]", sb.String())
+		data["Content"] = template.HTML(sanitizeHTML(page.Content))
 		data["AttachmentsTitle"] = page.AttachmentsTitle
 		data["PageAttachments"] = sidebarAtts
 	}

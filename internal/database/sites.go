@@ -32,6 +32,19 @@ func (db *DB) GetSite(id int64) (*models.Site, error) {
 	return s, nil
 }
 
+func (db *DB) UserCanAccessSite(userID, siteID int64) (bool, error) {
+	var count int
+	err := db.QueryRowQ(`
+		SELECT COUNT(*) FROM sites s
+		WHERE s.id = ? AND (s.owner_id = ? OR EXISTS (
+			SELECT 1 FROM site_users su WHERE su.site_id = s.id AND su.user_id = ?
+		))`, siteID, userID, userID).Scan(&count)
+	if err != nil {
+		return false, fmt.Errorf("checking site access: %w", err)
+	}
+	return count > 0, nil
+}
+
 func (db *DB) GetSiteByDomain(domain string) (*models.Site, error) {
 	s := &models.Site{}
 	err := db.QueryRowQ(

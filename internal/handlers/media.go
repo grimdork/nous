@@ -44,7 +44,7 @@ func (h *Handler) handleMedia(w http.ResponseWriter, r *http.Request, idStr stri
 	case "GET":
 		if idStr != "" {
 			id, _ := strconv.ParseInt(idStr, 10, 64)
-			med, err := h.db.GetMedia(id)
+			med, err := h.db.GetMediaForSite(siteID, id)
 			if err != nil {
 				notFound(w, "Media")
 				return
@@ -109,7 +109,7 @@ func (h *Handler) handleMedia(w http.ResponseWriter, r *http.Request, idStr stri
 		if !ok {
 			return
 		}
-		med, err := h.db.GetMedia(id)
+		med, err := h.db.GetMediaForSite(siteID, id)
 		if err != nil {
 			notFound(w, "Media")
 			return
@@ -130,7 +130,7 @@ func (h *Handler) handleMedia(w http.ResponseWriter, r *http.Request, idStr stri
 		if !ok {
 			return
 		}
-		med, err := h.db.GetMedia(id)
+		med, err := h.db.GetMediaForSite(siteID, id)
 		if err != nil {
 			notFound(w, "Media")
 			return
@@ -160,7 +160,7 @@ func (h *Handler) handleMedia(w http.ResponseWriter, r *http.Request, idStr stri
 		if body.FolderID != nil {
 			med.FolderID = body.FolderID
 		}
-		if err := h.db.UpdateMedia(med); err != nil {
+		if err := h.db.UpdateMediaForSite(siteID, med); err != nil {
 			serverError(w, err)
 			return
 		}
@@ -171,7 +171,7 @@ func (h *Handler) handleMedia(w http.ResponseWriter, r *http.Request, idStr stri
 		if !ok {
 			return
 		}
-		med, err := h.db.GetMedia(id)
+		med, err := h.db.GetMediaForSite(siteID, id)
 		if err != nil {
 			notFound(w, "Media")
 			return
@@ -184,7 +184,7 @@ func (h *Handler) handleMedia(w http.ResponseWriter, r *http.Request, idStr stri
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Contributors cannot delete files"})
 			return
 		}
-		if err := h.db.DeleteMedia(id); err != nil {
+		if err := h.db.DeleteMediaForSite(siteID, id); err != nil {
 			serverError(w, err)
 			return
 		}
@@ -245,7 +245,7 @@ func (h *Handler) handleMediaFolders(w http.ResponseWriter, r *http.Request, idS
 			badRequest(w, "Name is required")
 			return
 		}
-		if err := h.db.UpdateMediaFolder(id, body.Name); err != nil {
+		if err := h.db.UpdateMediaFolderForSite(siteID, id, body.Name); err != nil {
 			serverError(w, err)
 			return
 		}
@@ -256,7 +256,7 @@ func (h *Handler) handleMediaFolders(w http.ResponseWriter, r *http.Request, idS
 		if !ok {
 			return
 		}
-		if err := h.db.DeleteMediaFolder(id); err != nil {
+		if err := h.db.DeleteMediaFolderForSite(siteID, id); err != nil {
 			serverError(w, err)
 			return
 		}
@@ -458,11 +458,11 @@ func (h *Handler) regenerateThumbnails(w http.ResponseWriter, r *http.Request, s
 		m.Width = info.Width
 		m.Height = info.Height
 		m.ThumbnailPath = filepath.Join("media", filepath.Base(thumbPath))
-		if err := h.db.UpdateMedia(&m); err != nil {
+		if err := h.db.UpdateMediaForSite(m.SiteID, &m); err != nil {
 			results = append(results, map[string]any{
 				"id":    m.ID,
 				"name":  m.OriginalName,
-				"error": err.Error(),
+				"error": "thumbnail update failed",
 			})
 			fx.Flogln(os.Stderr, "Thumbnail update failed for {}: {}", m.OriginalName, err)
 			continue

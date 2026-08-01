@@ -85,7 +85,7 @@ func TestDeleteAPIKey(t *testing.T) {
 	site := createTestSite(t, db, u.ID)
 
 	key, _, _ := db.CreateAPIKey(u.ID, site.ID, "To Delete")
-	if err := db.DeleteAPIKey(key.ID); err != nil {
+	if err := db.DeleteAPIKey(key.SiteID, key.ID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -103,7 +103,7 @@ func TestToggleAPIKey(t *testing.T) {
 	key, secret, _ := db.CreateAPIKey(u.ID, site.ID, "Toggle Me")
 
 	// Disable
-	if err := db.ToggleAPIKey(key.ID, false); err != nil {
+	if err := db.ToggleAPIKey(key.SiteID, key.ID, false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -114,7 +114,7 @@ func TestToggleAPIKey(t *testing.T) {
 	}
 
 	// Re-enable
-	if err := db.ToggleAPIKey(key.ID, true); err != nil {
+	if err := db.ToggleAPIKey(key.SiteID, key.ID, true); err != nil {
 		t.Fatal(err)
 	}
 

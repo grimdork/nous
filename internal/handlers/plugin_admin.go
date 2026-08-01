@@ -138,13 +138,14 @@ func (h *Handler) handlePluginPackage(w http.ResponseWriter, r *http.Request, us
 		badRequest(w, "id required")
 		return
 	}
+	if strings.ContainsAny(body.ID, `/\\`) || body.ID == "." || body.ID == ".." {
+		badRequest(w, "invalid plugin id")
+		return
+	}
 	if body.SrcDir == "" {
 		body.SrcDir = filepath.Join(h.cfg.DataDir, "plugins", body.ID)
 	}
 	body.OutputDir = filepath.Join(h.cfg.DataDir, "plugins", "packages")
-	if body.OutputDir == "" {
-		body.OutputDir = filepath.Join(os.TempDir(), "nous-pkg")
-	}
 
 	opts := &plugin.PackageOpts{
 		ID:          body.ID,
@@ -180,13 +181,18 @@ func (h *Handler) handlePluginPackageDownload(w http.ResponseWriter, r *http.Req
 	filePath := filepath.Join(pkgDir, fileName)
 
 	// Prevent path traversal
-	if filepath.Clean(filePath) != filePath || !strings.HasPrefix(filePath, pkgDir+string(filepath.Separator)) {
+	if filepath.Clean(filePath) != filePath || filepath.Base(fileName) != fileName || !strings.HasPrefix(filePath, pkgDir+string(filepath.Separator)) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
 
-	if _, err := os.Stat(filePath); os.IsNotExist(err) {
+	info, err := os.Lstat(filePath)
+	if os.IsNotExist(err) {
 		notFound(w, "File")
+		return
+	}
+	if err != nil || !info.Mode().IsRegular() {
+		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
 

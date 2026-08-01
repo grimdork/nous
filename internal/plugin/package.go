@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 type PackageOpts struct {
@@ -27,6 +28,26 @@ type PackageResult struct {
 }
 
 func (e *Engine) PackagePlugin(srcDir, outputDir string, opts *PackageOpts) (*PackageResult, error) {
+	if opts == nil {
+		return nil, fmt.Errorf("package options are required")
+	}
+	if err := validatePluginID(opts.ID); err != nil {
+		return nil, err
+	}
+	srcAbs, err := filepath.Abs(srcDir)
+	if err != nil || !pathWithin(e.dir, srcAbs) {
+		return nil, fmt.Errorf("source directory must be inside the plugin directory")
+	}
+	if resolved, err := filepath.EvalSymlinks(srcAbs); err != nil || !pathWithin(e.dir, resolved) {
+		return nil, fmt.Errorf("source directory must be inside the plugin directory")
+	}
+	if outputDir != "" {
+		outputAbs, err := filepath.Abs(outputDir)
+		if err != nil || !pathWithin(filepath.Join(e.dir, "packages"), outputAbs) {
+			return nil, fmt.Errorf("output directory must be inside the plugin package directory")
+		}
+	}
+	srcDir = srcAbs
 	srcPath := filepath.Join(srcDir, "main.tengo")
 	src, err := os.ReadFile(srcPath)
 	if err != nil {
@@ -40,6 +61,9 @@ func (e *Engine) PackagePlugin(srcDir, outputDir string, opts *PackageOpts) (*Pa
 		if err := json.Unmarshal(mfData, &mf); err == nil {
 			srcManifest = &mf
 		}
+	}
+	if srcManifest == nil {
+		srcManifest = &PluginManifest{}
 	}
 
 	meta, _, err := e.compilePlugin(opts.ID, src)
@@ -63,6 +87,12 @@ func (e *Engine) PackagePlugin(srcDir, outputDir string, opts *PackageOpts) (*Pa
 		APIVersion:  apiVersion,
 		Description: desc,
 	}
+	if err := validatePluginID(id); err != nil {
+		return nil, err
+	}
+	if version == "" || strings.ContainsAny(version, `/\\`) || version == "." || version == ".." {
+		return nil, fmt.Errorf("invalid plugin version: %q", version)
+	}
 
 	var zipBuf bytes.Buffer
 	zw := zip.NewWriter(&zipBuf)
@@ -70,25 +100,38 @@ func (e *Engine) PackagePlugin(srcDir, outputDir string, opts *PackageOpts) (*Pa
 	dirPrefix := id + "/"
 
 	// Walk the source directory and add all files
-	filepath.Walk(srcDir, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() {
+	if err := filepath.Walk(srcDir, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.IsDir() {
 			return nil
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("symbolic links are not allowed: %s", path)
+		}
+		if !pathWithin(srcAbs, path) {
+			return fmt.Errorf("source path escapes source directory: %s", path)
 		}
 		rel, err := filepath.Rel(srcDir, path)
 		if err != nil {
-			return nil
+			return err
 		}
 		data, err := os.ReadFile(path)
 		if err != nil {
-			return nil
+			return err
 		}
 		f, err := zw.Create(dirPrefix + rel)
 		if err != nil {
-			return nil
+			return err
 		}
-		f.Write(data)
+		if _, err := f.Write(data); err != nil {
+			return err
+		}
 		return nil
-	})
+	}); err != nil {
+		return nil, fmt.Errorf("packaging source: %w", err)
+	}
 
 	// Overwrite plugin.json with the updated manifest (last entry wins)
 	mfJSON, err := json.MarshalIndent(manifest, "", "  ")

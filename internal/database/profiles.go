@@ -31,6 +31,17 @@ func (db *DB) GetProfile(id int64) (*models.AttributionProfile, error) {
 	return p, nil
 }
 
+func (db *DB) GetProfileForSite(siteID, id int64) (*models.AttributionProfile, error) {
+	p := &models.AttributionProfile{}
+	err := db.QueryRowQ(
+		`SELECT id, site_id, name, slug, type, created_at FROM attribution_profiles WHERE id = ? AND site_id = ?`, id, siteID,
+	).Scan(&p.ID, &p.SiteID, &p.Name, &p.Slug, &p.Type, &p.CreatedAt)
+	if err != nil {
+		return nil, fmt.Errorf("getting site profile: %w", err)
+	}
+	return p, nil
+}
+
 func (db *DB) ListProfiles(siteID int64) ([]models.AttributionProfile, error) {
 	rows, err := db.QueryQ(
 		`SELECT id, site_id, name, slug, type, created_at FROM attribution_profiles WHERE site_id = ? ORDER BY type, name`, siteID,
@@ -59,10 +70,26 @@ func (db *DB) UpdateProfile(id int64, name, slug string) error {
 	return nil
 }
 
+func (db *DB) UpdateProfileForSite(siteID, id int64, name, slug string) error {
+	_, err := db.ExecQ("UPDATE attribution_profiles SET name = ?, slug = ? WHERE id = ? AND site_id = ?", name, slug, id, siteID)
+	if err != nil {
+		return fmt.Errorf("updating site profile: %w", err)
+	}
+	return nil
+}
+
 func (db *DB) DeleteProfile(id int64) error {
 	_, err := db.ExecQ("DELETE FROM attribution_profiles WHERE id = ?", id)
 	if err != nil {
 		return fmt.Errorf("deleting profile: %w", err)
+	}
+	return nil
+}
+
+func (db *DB) DeleteProfileForSite(siteID, id int64) error {
+	_, err := db.ExecQ("DELETE FROM attribution_profiles WHERE id = ? AND site_id = ?", id, siteID)
+	if err != nil {
+		return fmt.Errorf("deleting site profile: %w", err)
 	}
 	return nil
 }

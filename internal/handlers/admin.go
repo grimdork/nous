@@ -27,6 +27,18 @@ func (h *Handler) serveAdminAPI(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user := getUserFromContext(r)
+	if user != nil && !user.IsAdministrator() {
+		siteID := h.getSiteID(r)
+		allowed, err := h.db.UserCanAccessSite(user.ID, siteID)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		if !allowed {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Site access denied"})
+			return
+		}
+	}
 
 	switch resource {
 	case "auth":
@@ -120,7 +132,8 @@ func parseID(w http.ResponseWriter, idStr string) (int64, bool) {
 }
 
 func serverError(w http.ResponseWriter, err error) {
-	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+	fx.Flogln(os.Stderr, "HTTP error: {}", err)
+	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Internal server error"})
 }
 
 func writeOK(w http.ResponseWriter) {
@@ -148,12 +161,8 @@ func (h *Handler) triggerPublish(siteID int64) {
 }
 
 func (h *Handler) getSiteID(r *http.Request) int64 {
-	siteStr := r.URL.Query().Get("site_id")
-	if siteStr != "" {
-		id, err := strconv.ParseInt(siteStr, 10, 64)
-		if err == nil {
-			return id
-		}
+	if id := h.requestedSiteID(r); id > 0 {
+		return id
 	}
 
 	user := getUserFromContext(r)
@@ -166,5 +175,26 @@ func (h *Handler) getSiteID(r *http.Request) int64 {
 		return 1
 	}
 
-	return sites[0].ID
+	for _, site := range sites {
+		if user.IsAdministrator() {
+			return site.ID
+		}
+		allowed, err := h.db.UserCanAccessSite(user.ID, site.ID)
+		if err == nil && allowed {
+			return site.ID
+		}
+	}
+	return 0
+}
+
+func (h *Handler) requestedSiteID(r *http.Request) int64 {
+	siteStr := r.URL.Query().Get("site_id")
+	if siteStr == "" {
+		return 0
+	}
+	id, err := strconv.ParseInt(siteStr, 10, 64)
+	if err != nil || id <= 0 {
+		return 0
+	}
+	return id
 }

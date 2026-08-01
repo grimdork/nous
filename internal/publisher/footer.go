@@ -35,5 +35,5 @@ func (p *Publisher) loadFooter(siteID int64) (template.HTML, string) {
 			typeFilter = v
 		}
 	}
-	return template.HTML(footerHTML), typeFilter
+	return template.HTML(sanitizeHTML(footerHTML)), typeFilter
 }

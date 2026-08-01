@@ -57,7 +57,7 @@ database backends, static site generation with live admin.
 nous --create-user admin@example.com:mypassword:admin --db /path/to/data.db
 
 # Start the server (migrations run automatically)
-nous --db /path/to/data.db
+ nous --db /path/to/data.db --secure-cookies=false
 
 # Open http://127.0.0.1:62208/_admin/ and log in
 ```
@@ -97,7 +97,7 @@ All settings can be passed as CLI flags, environment variables, or both.
 | `--admin-path` | `NOUS_ADMIN_PATH` | `/_admin/` | Admin panel path |
 | `--session-ttl` | `NOUS_SESSION_TTL` | `1440` | Session TTL in minutes |
 | `--site-name` | `NOUS_SITE_NAME` | `My Site` | Default site name |
-| `--secure-cookies` | `NOUS_SECURE_COOKIES` | `false` | Set Secure flag on session and CSRF cookies |
+| `--secure-cookies` | `NOUS_SECURE_COOKIES` | `true` | Set Secure flag on session and CSRF cookies; disable for local plain-HTTP development |
 | `--single-site` | `NOUS_SINGLE_SITE` | `false` | Disable multisite features |
 
 Database DSNs starting with `postgres://` or `postgresql://` use PostgreSQL.

@@ -59,6 +59,15 @@ func (db *DB) ReplaceMedia(ctx context.Context, replaceID int64, med *models.Med
 }
 
 func (db *DB) CreateMedia(m *models.Media) (*models.Media, error) {
+	if m.FolderID != nil {
+		var count int
+		if err := db.QueryRowQ("SELECT COUNT(*) FROM media_folders WHERE id = ? AND site_id = ?", *m.FolderID, m.SiteID).Scan(&count); err != nil {
+			return nil, fmt.Errorf("checking media folder: %w", err)
+		}
+		if count == 0 {
+			return nil, fmt.Errorf("media folder not found")
+		}
+	}
 	created := &models.Media{}
 	err := db.QueryRowQ(
 		`INSERT INTO media (site_id, folder_id, filename, original_name, path, mime_type, size_bytes, width, height, thumbnail_path, alt_text, description, uploaded_by)
@@ -85,6 +94,20 @@ func (db *DB) GetMedia(id int64) (*models.Media, error) {
 		&m.ThumbnailPath, &m.AltText, &m.Description, &m.UploadedBy, &m.CreatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("getting media: %w", err)
+	}
+	return m, nil
+}
+
+func (db *DB) GetMediaForSite(siteID, id int64) (*models.Media, error) {
+	m := &models.Media{}
+	err := db.QueryRowQ(
+		`SELECT id, site_id, folder_id, filename, original_name, path, mime_type, size_bytes, width, height, thumbnail_path, alt_text, description, uploaded_by, created_at
+		 FROM media WHERE id = ? AND site_id = ?`, id, siteID,
+	).Scan(&m.ID, &m.SiteID, &m.FolderID, &m.Filename, &m.OriginalName, &m.Path,
+		&m.MimeType, &m.SizeBytes, &m.Width, &m.Height, &m.ThumbnailPath,
+		&m.AltText, &m.Description, &m.UploadedBy, &m.CreatedAt)
+	if err != nil {
+		return nil, fmt.Errorf("getting site media: %w", err)
 	}
 	return m, nil
 }
@@ -170,6 +193,28 @@ func (db *DB) UpdateMedia(m *models.Media) error {
 	return nil
 }
 
+func (db *DB) UpdateMediaForSite(siteID int64, m *models.Media) error {
+	if m.FolderID != nil {
+		var count int
+		if err := db.QueryRowQ("SELECT COUNT(*) FROM media_folders WHERE id = ? AND site_id = ?", *m.FolderID, siteID).Scan(&count); err != nil {
+			return fmt.Errorf("checking media folder: %w", err)
+		}
+		if count == 0 {
+			return fmt.Errorf("media folder not found")
+		}
+	}
+	_, err := db.ExecQ(
+		`UPDATE media SET filename=?, original_name=?, path=?, mime_type=?, size_bytes=?, width=?, height=?, thumbnail_path=?, alt_text=?, description=?, folder_id=?
+		 WHERE id=? AND site_id=?`,
+		m.Filename, m.OriginalName, m.Path, m.MimeType, m.SizeBytes, m.Width, m.Height,
+		m.ThumbnailPath, m.AltText, m.Description, m.FolderID, m.ID, siteID,
+	)
+	if err != nil {
+		return fmt.Errorf("updating site media: %w", err)
+	}
+	return nil
+}
+
 func (db *DB) DeleteMedia(id int64) error {
 	if _, err := db.ExecQ("DELETE FROM media_versions WHERE media_id = ?", id); err != nil {
 		return fmt.Errorf("deleting media versions: %w", err)
@@ -177,6 +222,16 @@ func (db *DB) DeleteMedia(id int64) error {
 	_, err := db.ExecQ("DELETE FROM media WHERE id = ?", id)
 	if err != nil {
 		return fmt.Errorf("deleting media: %w", err)
+	}
+	return nil
+}
+
+func (db *DB) DeleteMediaForSite(siteID, id int64) error {
+	if _, err := db.ExecQ("DELETE FROM media_versions WHERE media_id = ? AND media_id IN (SELECT id FROM media WHERE id = ? AND site_id = ?)", id, id, siteID); err != nil {
+		return fmt.Errorf("deleting site media versions: %w", err)
+	}
+	if _, err := db.ExecQ("DELETE FROM media WHERE id = ? AND site_id = ?", id, siteID); err != nil {
+		return fmt.Errorf("deleting site media: %w", err)
 	}
 	return nil
 }

@@ -54,12 +54,12 @@ func (h *Handler) handleImport(w http.ResponseWriter, r *http.Request, user *mod
 	}
 	defer file.Close()
 
-	tmpPath := filepath.Join(os.TempDir(), "nous_import_"+header.Filename)
-	out, err := os.Create(tmpPath)
+	out, err := os.CreateTemp(os.TempDir(), "nous-import-*.upload")
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Cannot save upload"})
 		return
 	}
+	tmpPath := out.Name()
 
 	if _, err := io.Copy(out, file); err != nil {
 		out.Close()
@@ -82,23 +82,21 @@ func (h *Handler) handleImport(w http.ResponseWriter, r *http.Request, user *mod
 		}
 	}
 
-	go func() {
-		defer os.Remove(tmpPath)
-		var err error
-		switch format {
-		case "nous-json":
-			err = exchange.ImportJSON(h.db, tmpPath, user.ID)
-		case "wordpress":
-			err = exchange.ImportWXR(h.db, tmpPath, user.ID)
-		default:
-			err = fmt.Errorf("unsupported format: %s", format)
-		}
-		if err != nil {
-			fx.Flogln(os.Stderr, "Import error: {}", err)
-		} else {
-			fx.Flogln(os.Stderr, "Import complete: {}", header.Filename)
-		}
-	}()
+	defer os.Remove(tmpPath)
+	switch format {
+	case "nous-json":
+		err = exchange.ImportJSON(h.db, tmpPath, user.ID)
+	case "wordpress":
+		err = exchange.ImportWXR(h.db, tmpPath, user.ID)
+	default:
+		err = fmt.Errorf("unsupported format: %s", format)
+	}
+	if err != nil {
+		fx.Flogln(os.Stderr, "Import error: {}", err)
+		serverError(w, err)
+		return
+	}
+	fx.Flogln(os.Stderr, "Import complete: {}", header.Filename)
 
 	writeJSON(w, http.StatusAccepted, map[string]string{"status": "importing"})
 }

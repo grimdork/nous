@@ -73,7 +73,11 @@ func dbModule(db *database.DB, cfg *config.Config, pluginID string) map[string]t
 			}
 
 			var result []interface{}
+			const maxRows = 1000
 			for rows.Next() {
+				if len(result) >= maxRows {
+					return &tengo.Error{Value: &tengo.String{Value: "query returned too many rows"}}, nil
+				}
 				vals := make([]interface{}, len(cols))
 				valPtrs := make([]interface{}, len(cols))
 				for i := range vals {

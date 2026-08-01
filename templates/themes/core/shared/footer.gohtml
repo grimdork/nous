@@ -28,7 +28,9 @@ var nousComments = {
       .then(res => res.json())
       .then(data => {
         const list = document.getElementById('comments-list');
-        list.innerHTML = '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
+        const pre = document.createElement('pre');
+        pre.textContent = JSON.stringify(data, null, 2);
+        list.replaceChildren(pre);
       });
   },
   post: function(e) {
@@ -40,9 +42,13 @@ var nousComments = {
       email: form.email.value,
       content: form.content.value
     };
+    const csrf = document.cookie.split('; ').find(row => row.startsWith('csrf_token='));
     fetch('/api/comments', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrf ? decodeURIComponent(csrf.split('=')[1]) : ''
+      },
       body: JSON.stringify(data)
     }).then(() => this.fetch());
   }

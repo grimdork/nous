@@ -2,6 +2,7 @@ package database
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/grimdork/nous/internal/models"
 )
@@ -57,6 +58,19 @@ func (db *DB) GetPageBySlug(siteID int64, slug string) (*models.Page, error) {
 	)
 	if err := scanPage(err, p); err != nil {
 		return nil, fmt.Errorf("getting page by slug: %w", err)
+	}
+	return p, nil
+}
+
+func (db *DB) GetPublishedPageByPath(siteID int64, path string) (*models.Page, error) {
+	p := &models.Page{}
+	err := db.QueryRowQ(
+		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, comments_enabled, published_at, created_at, updated_at
+		 FROM pages WHERE site_id = ? AND status = 'published' AND ((? = '/' AND is_home = 1) OR path = ?) LIMIT 1`,
+		siteID, path, strings.Trim(path, "/"),
+	)
+	if err := scanPage(err, p); err != nil {
+		return nil, fmt.Errorf("getting published page by path: %w", err)
 	}
 	return p, nil
 }

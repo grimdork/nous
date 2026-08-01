@@ -169,6 +169,17 @@ func (h *Handler) handleGalleryMedia(w http.ResponseWriter, r *http.Request, idS
 			notFound(w, "Gallery")
 			return
 		}
+		if _, err := h.db.GetMediaForSite(siteID, mid); err != nil {
+			notFound(w, "Media")
+			return
+		}
+		if body.CategoryID != nil {
+			var categoryCount int
+			if err := h.db.QueryRowQ("SELECT COUNT(*) FROM gallery_categories WHERE id = ? AND gallery_id = ?", *body.CategoryID, gid).Scan(&categoryCount); err != nil || categoryCount == 0 {
+				notFound(w, "Gallery category")
+				return
+			}
+		}
 		gm := &models.GalleryMedia{
 			GalleryID:  gid,
 			CategoryID: body.CategoryID,

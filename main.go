@@ -38,7 +38,7 @@ func main() {
 	opt.SetOption("", "", "admin-path", "Admin panel path (env: NOUS_ADMIN_PATH)", "", false, arg.VarString, nil)
 	opt.SetOption("", "", "session-ttl", "Session TTL in minutes (env: NOUS_SESSION_TTL)", 1440, false, arg.VarInt, nil)
 	opt.SetOption("", "", "site-name", "Default site name (env: NOUS_SITE_NAME)", "My Site", false, arg.VarString, nil)
-	opt.SetOption("", "", "secure-cookies", "Set Secure flag on session and CSRF cookies (env: NOUS_SECURE_COOKIES)", "false", false, arg.VarBool, nil)
+	opt.SetOption("", "", "secure-cookies", "Set Secure flag on session and CSRF cookies (env: NOUS_SECURE_COOKIES)", "true", false, arg.VarBool, nil)
 	opt.SetOption("", "", "single-site", "Disable multisite features (env: NOUS_SINGLE_SITE)", "false", false, arg.VarBool, nil)
 	opt.SetOption("", "C", "create-user", "Create user (format: email:password:role)", "", false, arg.VarString, nil)
 	opt.SetFlag("", "", "dev", "Development mode (live templates, verbose)")

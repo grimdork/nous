@@ -58,13 +58,13 @@ type SidebarWidget struct {
 }
 
 type Capabilities struct {
-	EditorButtons  []EditorButton      `json:"editor_buttons,omitempty"`
-	Filters        []FilterDef         `json:"filters,omitempty"`
-	Triggers       []TriggerDef        `json:"triggers,omitempty"`
-	AdminTools     []AdminTool         `json:"admin_tools,omitempty"`
-	PageTypes      []PageType          `json:"page_types,omitempty"`
-	SidebarWidgets []SidebarWidget     `json:"sidebar_widgets,omitempty"`
-	PluginHandlers []PluginHandlerDef  `json:"plugin_handlers,omitempty"`
+	EditorButtons  []EditorButton     `json:"editor_buttons,omitempty"`
+	Filters        []FilterDef        `json:"filters,omitempty"`
+	Triggers       []TriggerDef       `json:"triggers,omitempty"`
+	AdminTools     []AdminTool        `json:"admin_tools,omitempty"`
+	PageTypes      []PageType         `json:"page_types,omitempty"`
+	SidebarWidgets []SidebarWidget    `json:"sidebar_widgets,omitempty"`
+	PluginHandlers []PluginHandlerDef `json:"plugin_handlers,omitempty"`
 }
 
 type PluginMeta struct {
@@ -91,7 +91,7 @@ type Engine struct {
 	cfg           *config.Config
 	db            *database.DB
 	mods          *tengo.ModuleMap
-	version       string   // Nous version for API compatibility checks
+	version       string // Nous version for API compatibility checks
 	disabled      map[string]bool
 	stateFilePath string
 }
@@ -187,6 +187,9 @@ func (e *Engine) LoadAll() error {
 	for _, entry := range entries {
 		if entry.IsDir() {
 			id := entry.Name()
+			if err := validatePluginID(id); err != nil {
+				continue
+			}
 			if _, err := os.Stat(filepath.Join(e.dir, id, "plugin.json")); os.IsNotExist(err) {
 				continue
 			}
@@ -200,6 +203,9 @@ func (e *Engine) LoadAll() error {
 			continue
 		}
 		id := strings.TrimSuffix(entry.Name(), ".tengo")
+		if err := validatePluginID(id); err != nil {
+			continue
+		}
 		if err := e.Load(id); err != nil {
 			e.registerFailed(id, err.Error())
 			errs = append(errs, fmt.Sprintf("%s: %s", id, err))
@@ -212,6 +218,9 @@ func (e *Engine) LoadAll() error {
 }
 
 func (e *Engine) LoadDir(id string) error {
+	if err := validatePluginID(id); err != nil {
+		return err
+	}
 	dir := filepath.Join(e.dir, id)
 	mf, err := os.ReadFile(filepath.Join(dir, "plugin.json"))
 	if err != nil {
@@ -282,6 +291,9 @@ func (e *Engine) registerFailed(id, errMsg string) {
 }
 
 func (e *Engine) Load(id string) error {
+	if err := validatePluginID(id); err != nil {
+		return err
+	}
 	path := filepath.Join(e.dir, id+".tengo")
 	src, err := os.ReadFile(path)
 	if err != nil {
@@ -303,6 +315,9 @@ func (e *Engine) Load(id string) error {
 
 // RegisterPlugin compiles source and registers the plugin without touching disk.
 func (e *Engine) RegisterPlugin(id string, src []byte) error {
+	if err := validatePluginID(id); err != nil {
+		return err
+	}
 	meta, compiled, err := e.compilePlugin(id, src)
 	if err != nil {
 		return err
@@ -325,7 +340,7 @@ func (e *Engine) compilePlugin(id string, src []byte) (*PluginMeta, *tengo.Compi
 	mods.AddBuiltinModule("schema", schemaModule(e.db, id))
 	mods.AddBuiltinModule("text", textModule())
 	script.SetImports(mods)
-	script.SetMaxAllocs(-1)
+	script.SetMaxAllocs(1_000_000)
 
 	// Add default globals so plugins can optionally use action/args dispatch
 	if err := script.Add("action", ""); err != nil {
@@ -345,7 +360,9 @@ func (e *Engine) compilePlugin(id string, src []byte) (*PluginMeta, *tengo.Compi
 
 	// Run registration so the plugin can set up schemas and populate globals
 	if err := compiled.Set("action", "register"); err == nil {
-		if err := compiled.Run(); err != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if err := compiled.RunContext(ctx); err != nil {
 			fx.Flogln(os.Stderr, "plugin registration error: {}", err)
 		}
 	}
@@ -409,5 +426,3 @@ func (e *Engine) Invoke(pluginID string, args map[string]interface{}) (interface
 	}
 	return result.Value(), nil
 }
-
-

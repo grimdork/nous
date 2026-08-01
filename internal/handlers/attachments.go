@@ -8,6 +8,7 @@ import (
 )
 
 func (h *Handler) handlePageAttachments(w http.ResponseWriter, r *http.Request, _ string, user *models.User) {
+	siteID := h.getSiteID(r)
 	pageIDStr := r.URL.Query().Get("page_id")
 	pageID, err := strconv.ParseInt(pageIDStr, 10, 64)
 	if err != nil {
@@ -17,7 +18,7 @@ func (h *Handler) handlePageAttachments(w http.ResponseWriter, r *http.Request, 
 
 	switch r.Method {
 	case "GET":
-		atts, err := h.db.ListPageAttachments(pageID)
+		atts, err := h.db.ListPageAttachmentsForSite(siteID, pageID)
 		if err != nil {
 			serverError(w, err)
 			return
@@ -34,7 +35,7 @@ func (h *Handler) handlePageAttachments(w http.ResponseWriter, r *http.Request, 
 		if !decodeJSON(w, r, &body) {
 			return
 		}
-		if err := h.db.SetPageAttachments(pageID, body.Attachments); err != nil {
+		if err := h.db.SetPageAttachmentsForSite(siteID, pageID, body.Attachments); err != nil {
 			serverError(w, err)
 			return
 		}

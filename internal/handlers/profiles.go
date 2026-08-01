@@ -23,7 +23,7 @@ func (h *Handler) handleProfiles(w http.ResponseWriter, r *http.Request, idStr s
 				badRequest(w, "Invalid profile ID")
 				return
 			}
-			profile, err := h.db.GetProfile(id)
+			profile, err := h.db.GetProfileForSite(siteID, id)
 			if err != nil {
 				notFound(w, "Profile")
 				return
@@ -89,7 +89,7 @@ func (h *Handler) handleProfiles(w http.ResponseWriter, r *http.Request, idStr s
 			badRequest(w, "Name is required")
 			return
 		}
-		if err := h.db.UpdateProfile(id, body.Name, body.Slug); err != nil {
+		if err := h.db.UpdateProfileForSite(siteID, id, body.Name, body.Slug); err != nil {
 			serverError(w, err)
 			return
 		}
@@ -103,7 +103,7 @@ func (h *Handler) handleProfiles(w http.ResponseWriter, r *http.Request, idStr s
 		if !ok {
 			return
 		}
-		if err := h.db.DeleteProfile(id); err != nil {
+		if err := h.db.DeleteProfileForSite(siteID, id); err != nil {
 			serverError(w, err)
 			return
 		}
@@ -115,10 +115,15 @@ func (h *Handler) handleProfiles(w http.ResponseWriter, r *http.Request, idStr s
 }
 
 func (h *Handler) handleProfileMembers(w http.ResponseWriter, r *http.Request, user *models.User) {
+	siteID := h.getSiteID(r)
 	profileIDStr := r.URL.Query().Get("profile_id")
 	profileID, err := strconv.ParseInt(profileIDStr, 10, 64)
 	if err != nil {
 		badRequest(w, "profile_id query parameter required")
+		return
+	}
+	if _, err := h.db.GetProfileForSite(siteID, profileID); err != nil {
+		notFound(w, "Profile")
 		return
 	}
 
