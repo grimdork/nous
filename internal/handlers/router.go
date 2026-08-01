@@ -35,14 +35,16 @@ type Handler struct {
 	comments  *comments.Service
 }
 
-func New(cfg *config.Config, db *database.DB, sessions *session.Store, tmpl *template.Engine, pub *publisher.Publisher, comm *comments.Service) *Handler {
+func New(cfg *config.Config, db *database.DB, sessions *session.Store, tmpl *template.Engine, pub *publisher.Publisher, comms ...*comments.Service) *Handler {
 	h := &Handler{
 		cfg:       cfg,
 		db:        db,
 		sessions:  sessions,
 		tmpl:      tmpl,
 		publisher: pub,
-		comments:  comm,
+	}
+	if len(comms) > 0 {
+		h.comments = comms[0]
 	}
 	h.auth = &authHandler{Handler: h}
 	return h

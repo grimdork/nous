@@ -28,6 +28,8 @@ database backends, static site generation with live admin.
   generic attribution per site
 - **Page attachments:** File download lists with configurable sidebar widget
   and `[attachments]` shortcode for inline content
+- **Comments:** Optional `karu`-backed threaded comments for pages and posts;
+  collapsed widgets load comments only when expanded
 - **Plugin system:** Tengo-based scripting (embedded, no external runtime).
   Editor buttons, content filters, pre/post-publish triggers, admin tool
   pages, custom page types, sidebar widgets
@@ -157,6 +159,22 @@ Pages and posts can have file attachments displayed as download links.
 - **Management:** Add/remove attachments in the page editor. Each attachment
   has a media ID and display title. Order is preserved.
 
+## Comments
+
+Comments are disabled by default. Enable them per page or post in the editor;
+plugin-provided page types can also opt in, while gallery comments are currently
+controlled at gallery level and per-image comments remain deferred.
+
+The published comment widget is placed above the footer and starts collapsed.
+It makes its first request only when a visitor expands it, so comments do not
+affect the initial page load. The widget uses the public `/api/comments`
+endpoints and supports threaded replies through `karu`.
+
+For initial testing, visitors provide a public name and email address. Nous
+associates the resulting anonymous comment identity with the visitor's IP and
+uses the identity internally when passing comments to `karu`. Email addresses
+are reference data and are not displayed as comment author information.
+
 ## Plugin System
 
 Nous includes an embedded Tengo (Go-based scripting language) runtime for
@@ -268,6 +286,9 @@ Migrations run automatically at startup. They live in
 | v2 | Role remap (`admin`→`administrator`, `user`→`contributor`), attribution profiles, profile members |
 | v9 | Attribution profiles for existing databases (backfills personal profiles) |
 | v10 | Page attachments table, `pages.attachments_title` column |
+| v11 | Plugin messages table |
+| v12 | Page metadata (`pages.meta`) |
+| v13 | Per-page and per-gallery comment toggles and anonymous comment identities |
 
 The `schema_migrations` table tracks which versions have been applied.
 
@@ -283,6 +304,7 @@ nous
   ├── Media processor (thumbnail generation, MIME/size enforcement)
   ├── Plugin engine (Tengo bytecode VM, module system)
   ├── Exchange (export/import)
+  ├── Comment service (Karu threads and anonymous identities)
   └── HTTP server
        ├── Admin API (/_admin/)
        │   ├── Pages, Posts, Media, Categories, Tags
@@ -291,9 +313,10 @@ nous
        │   └── Plugins (invoke, admin RPC)
        ├── Public files (/)
        │   ├── Static files (from published output)
-       │   ├── /_search (HTMX)
-       │   ├── /_posts (HTMX)
-       │   └── /_media/ (file serving)
+        │   ├── /_search (HTMX)
+        │   ├── /_posts (HTMX)
+        │   ├── /_media/ (file serving)
+        │   └── /api/comments (deferred-load comment threads)
        └── Middleware
             ├── Recovery
             ├── Logging

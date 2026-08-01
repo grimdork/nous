@@ -1,4 +1,15 @@
 -- Add comments_enabled to pages and galleries
+CREATE TABLE IF NOT EXISTS galleries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+    title TEXT NOT NULL DEFAULT '',
+    slug TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    thumbnail_id INTEGER,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
 ALTER TABLE pages ADD COLUMN comments_enabled BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE galleries ADD COLUMN comments_enabled BOOLEAN NOT NULL DEFAULT FALSE;
 

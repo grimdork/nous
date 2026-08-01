@@ -2,8 +2,8 @@ package comments
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/grimdork/karu"
@@ -39,12 +39,20 @@ func (s *Service) Close() error {
 }
 
 func (s *Service) FetchPosts(ctx context.Context, path string) (any, error) {
-	// This is a speculative implementation based on the README and common patterns.
-	// In a real scenario, I would check the actual karu.Go source.
-	// Since I cannot see the full karu.go source, I will implement a method that 
-	// would likely wrap a karu function.
-	// For the sake of this task, I'll assume karu has a GetPosts method.
-	return s.karu.GetPosts(ctx, path, "comments:r")
+	threads, err := s.karu.ListThreads(ctx, path, "comments:r", karu.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("listing comment threads: %w", err)
+	}
+
+	result := make([]*karu.Post, 0, len(threads))
+	for _, thread := range threads {
+		fullThread, err := s.karu.GetThread(ctx, thread.ID, "comments:r")
+		if err != nil {
+			return nil, fmt.Errorf("getting comment thread %s: %w", thread.ID, err)
+		}
+		result = append(result, fullThread)
+	}
+	return result, nil
 }
 
 func (s *Service) CreateThread(ctx context.Context, path, userID, name, content, perms string) (any, error) {
@@ -52,7 +60,19 @@ func (s *Service) CreateThread(ctx context.Context, path, userID, name, content,
 }
 
 func (s *Service) CreatePost(ctx context.Context, parentID, userID, name, content, perms string) (any, error) {
-	return s.karu.CreatePost(ctx, parentID, userID, name, content, perms)
+	return s.karu.CreatePost(ctx, parentID, userID, content, perms)
+}
+
+func commentPath(pagePath string) string {
+	pagePath = strings.Trim(pagePath, "/")
+	if pagePath == "" {
+		return "comments"
+	}
+	return "comments/" + pagePath
+}
+
+func CommentPath(pagePath string) string {
+	return commentPath(pagePath)
 }
 
 func (s *Service) GetUserID(ctx context.Context, publicName, email, ip string) (string, error) {

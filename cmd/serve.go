@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"net/http"
 	_ "net/http/pprof"
 	"os"
@@ -31,7 +32,7 @@ func Serve(cfg *config.Config, db *database.DB, nousVersion string) error {
 		return err
 	}
 	defer comm.Close()
-	if err := comm.Migrate(http.DefaultClient.Context()); err != nil { // Rough context, will fix later
+	if err := comm.Migrate(context.Background()); err != nil {
 		return err
 	}
 

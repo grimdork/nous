@@ -36,6 +36,37 @@ by the server on page load. GET, HEAD, and OPTIONS requests are exempt.
 Requests are rate-limited per IP using a token bucket algorithm. Burst is
 allowed up to a configurable limit, after which requests are throttled.
 
+## Public Comments
+
+Comment endpoints are public and are not under the admin prefix. A page or
+post must have comments enabled before its published widget is rendered. The
+widget is collapsed initially and fetches its thread only when expanded.
+
+### `comments`
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/comments?path=/example` | Fetch threaded comments for a published page path |
+| POST | `/api/comments` | Create a root comment or reply |
+
+The POST body is JSON:
+
+```json
+{
+  "path": "/example",
+  "name": "Visitor",
+  "email": "visitor@example.com",
+  "content": "A comment",
+  "parent_id": ""
+}
+```
+
+`parent_id` is optional. An empty value creates a root comment; otherwise it
+creates a reply to the referenced comment. For the current anonymous posting
+flow, Nous stores the public name and reference email with the request IP and
+passes the resulting identity to `karu`. Email addresses are not returned as
+public author information.
+
 ## Resources
 
 All endpoints require admin role unless noted otherwise. Resources that
