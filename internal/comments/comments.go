@@ -87,7 +87,7 @@ func (s *Service) CreateThread(ctx context.Context, path, userID, name, content,
 	return s.karu.CreateThread(ctx, path, userID, name, content, perms)
 }
 
-func (s *Service) CreatePost(ctx context.Context, parentID, userID, name, content, perms string) (any, error) {
+func (s *Service) CreatePost(ctx context.Context, parentID, userID, content, perms string) (any, error) {
 	return s.karu.CreatePost(ctx, parentID, userID, content, perms)
 }
 
@@ -99,16 +99,12 @@ func (s *Service) ParentInPath(ctx context.Context, parentID, path string) (bool
 	return thread != nil && thread.Path == path, nil
 }
 
-func commentPath(pagePath string) string {
+func CommentPath(pagePath string) string {
 	pagePath = strings.Trim(pagePath, "/")
 	if pagePath == "" {
 		return "comments"
 	}
 	return "comments/" + pagePath
-}
-
-func CommentPath(pagePath string) string {
-	return commentPath(pagePath)
 }
 
 func (s *Service) GetUserID(ctx context.Context, publicName, email, ip string) (string, error) {

@@ -88,9 +88,7 @@ func (db *DB) DeleteCategory(siteID, id int64) error {
 
 func (db *DB) ListContentByCategory(siteID int64, slug string) ([]models.Page, error) {
 	rows, err := db.QueryQ(
-		`SELECT p.id, p.site_id, p.type, p.title, p.slug, p.path, p.is_home,
-		        p.content, p.featured_media_id, p.gallery_id, p.gallery_type, p.author_id,
-		        p.status, p.template, p.attribution_profile_id, p.show_navbar, p.sidebar_mode, p.attachments_title, p.sidebar_pos, p.blog_style, p.posts_per_page, p.meta, p.comments_enabled, p.published_at, p.created_at, p.updated_at
+		`SELECT `+pageColumnsP+`
 		 FROM pages p
 		 JOIN page_categories pc ON p.id = pc.page_id
 		 JOIN categories c ON pc.category_id = c.id
@@ -115,9 +113,7 @@ func (db *DB) ListContentByCategory(siteID int64, slug string) ([]models.Page, e
 
 func (db *DB) ListPostsByCategory(siteID int64, slug string, offset, limit int) ([]models.Page, error) {
 	rows, err := db.QueryQ(
-		`SELECT p.id, p.site_id, p.type, p.title, p.slug, p.path, p.is_home,
-		        p.content, p.featured_media_id, p.gallery_id, p.gallery_type, p.author_id,
-		        p.status, p.template, p.attribution_profile_id, p.show_navbar, p.sidebar_mode, p.attachments_title, p.sidebar_pos, p.blog_style, p.posts_per_page, p.meta, p.comments_enabled, p.published_at, p.created_at, p.updated_at
+		`SELECT `+pageColumnsP+`
 		 FROM pages p
 		 JOIN page_categories pc ON p.id = pc.page_id
 		 JOIN categories c ON pc.category_id = c.id
@@ -142,9 +138,7 @@ func (db *DB) ListPostsByCategory(siteID int64, slug string, offset, limit int) 
 
 func (db *DB) ListPostsByTag(siteID int64, slug string, offset, limit int) ([]models.Page, error) {
 	rows, err := db.QueryQ(
-		`SELECT p.id, p.site_id, p.type, p.title, p.slug, p.path, p.is_home,
-		        p.content, p.featured_media_id, p.gallery_id, p.gallery_type, p.author_id,
-		        p.status, p.template, p.attribution_profile_id, p.show_navbar, p.sidebar_mode, p.attachments_title, p.sidebar_pos, p.blog_style, p.posts_per_page, p.meta, p.comments_enabled, p.published_at, p.created_at, p.updated_at
+		`SELECT `+pageColumnsP+`
 		 FROM pages p
 		 JOIN page_tags pt ON p.id = pt.page_id
 		 JOIN tags t ON pt.tag_id = t.id
@@ -171,9 +165,7 @@ func (db *DB) ListContentByCategories(siteID int64, slugs []string) (map[string]
 	if len(slugs) == 0 {
 		return nil, nil
 	}
-	q := `SELECT c.slug, p.id, p.site_id, p.type, p.title, p.slug, p.path, p.is_home,
-		        p.content, p.featured_media_id, p.gallery_id, p.gallery_type, p.author_id,
-		        p.status, p.template, p.attribution_profile_id, p.show_navbar, p.sidebar_mode, p.attachments_title, p.sidebar_pos, p.blog_style, p.posts_per_page, p.meta, p.comments_enabled, p.published_at, p.created_at, p.updated_at
+	q := `SELECT c.slug, ` + pageColumnsP + `
 		 FROM pages p
 		 JOIN page_categories pc ON p.id = pc.page_id
 		 JOIN categories c ON pc.category_id = c.id
@@ -198,10 +190,8 @@ func (db *DB) ListContentByCategories(siteID int64, slugs []string) (map[string]
 	for rows.Next() {
 		var slug string
 		var p models.Page
-		if err := rows.Scan(&slug, &p.ID, &p.SiteID, &p.Type, &p.Title, &p.Slug,
-			&p.Path, &p.IsHome,
-			&p.Content, &p.FeaturedMediaID, &p.GalleryID, &p.GalleryType, &p.AuthorID,
-			&p.Status, &p.Template, &p.AttributionProfileID, &p.ShowNavbar, &p.SidebarMode, &p.AttachmentsTitle, &p.SidebarPos, &p.BlogStyle, &p.PostsPerPage, &p.Meta, &p.CommentsEnabled, &p.PublishedAt, &p.CreatedAt, &p.UpdatedAt); err != nil {
+		dest := append([]any{&slug}, pageScanDest(&p)...)
+		if err := rows.Scan(dest...); err != nil {
 			return nil, fmt.Errorf("scanning content page: %w", err)
 		}
 		result[slug] = append(result[slug], p)

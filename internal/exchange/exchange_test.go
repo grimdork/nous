@@ -78,7 +78,7 @@ func TestWXRParseFull(t *testing.T) {
 	db := newTestDB(t)
 	u, _ := db.CreateUser("admin@test.com", "hash", "Admin", "admin")
 
-	if err := ImportWXR(db, path, u.ID); err != nil {
+	if err := ImportWXR(db, 0, path, u.ID); err != nil {
 		t.Fatalf("importing WXR: %s", err)
 	}
 
@@ -214,7 +214,7 @@ func TestWXRParse(t *testing.T) {
 	db := newTestDB(t)
 	u, _ := db.CreateUser("admin@test.com", "hash", "Admin", "admin")
 
-	if err := ImportWXR(db, path, u.ID); err != nil {
+	if err := ImportWXR(db, 0, path, u.ID); err != nil {
 		t.Fatalf("importing WXR: %s", err)
 	}
 

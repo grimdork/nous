@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"maps"
 	"net/http"
 	"os"
 
@@ -127,11 +128,12 @@ func (h *Handler) runPostPublishTriggers(pageData map[string]interface{}, user *
 	for _, p := range h.plugins.List() {
 		for _, t := range p.Meta.Capabilities.Triggers {
 			if t.Event == "post_publish" {
-				go func(pid, tname string) {
-					if _, _, err := h.plugins.RunTrigger(pid, tname, "post_publish", pageData, user); err != nil {
+				dataCopy := maps.Clone(pageData)
+				go func(pid, tname string, data map[string]interface{}) {
+					if _, _, err := h.plugins.RunTrigger(pid, tname, "post_publish", data, user); err != nil {
 						fx.Flogln(os.Stderr, "Post-publish trigger error for plugin {}: {}", pid, err)
 					}
-				}(p.Meta.ID, t.Name)
+				}(p.Meta.ID, t.Name, dataCopy)
 			}
 		}
 	}

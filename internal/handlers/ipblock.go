@@ -11,25 +11,37 @@ import (
 )
 
 type IPBlocker struct {
-	db    *database.DB
-	mu    sync.RWMutex
-	cache map[string]time.Time
+	db       *database.DB
+	mu       sync.RWMutex
+	cache    map[string]time.Time
+	stop     chan struct{}
+	stopOnce sync.Once
 }
 
 func NewIPBlocker(db *database.DB) *IPBlocker {
 	b := &IPBlocker{
 		db:    db,
 		cache: make(map[string]time.Time),
+		stop:  make(chan struct{}),
 	}
 	go b.cleanup()
 	return b
 }
 
+func (b *IPBlocker) Stop() {
+	b.stopOnce.Do(func() { close(b.stop) })
+}
+
 func (b *IPBlocker) cleanup() {
 	ticker := time.NewTicker(5 * time.Minute)
 	defer ticker.Stop()
-	for range ticker.C {
-		b.cleanupExpired()
+	for {
+		select {
+		case <-ticker.C:
+			b.cleanupExpired()
+		case <-b.stop:
+			return
+		}
 	}
 }
 

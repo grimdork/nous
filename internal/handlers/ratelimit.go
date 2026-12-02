@@ -14,6 +14,8 @@ type rateLimiter struct {
 	rate     int
 	burst    int
 	interval time.Duration
+	stop     chan struct{}
+	stopOnce sync.Once
 }
 
 type bucket struct {
@@ -31,16 +33,26 @@ func newRateLimiter(rate, burst int, interval ...time.Duration) *rateLimiter {
 		rate:     rate,
 		burst:    burst,
 		interval: d,
+		stop:     make(chan struct{}),
 	}
 	go rl.cleanupLoop()
 	return rl
 }
 
+func (rl *rateLimiter) Stop() {
+	rl.stopOnce.Do(func() { close(rl.stop) })
+}
+
 func (rl *rateLimiter) cleanupLoop() {
 	ticker := time.NewTicker(cleanupInterval)
 	defer ticker.Stop()
-	for range ticker.C {
-		rl.cleanupExpired()
+	for {
+		select {
+		case <-ticker.C:
+			rl.cleanupExpired()
+		case <-rl.stop:
+			return
+		}
 	}
 }
 

@@ -18,12 +18,28 @@ type Info struct {
 	Height int
 }
 
+const (
+	maxImageDimension = 16384
+	maxImagePixels    = 50_000_000
+)
+
 func ProcessImage(srcPath string) (*Info, string, error) {
 	f, err := os.Open(srcPath)
 	if err != nil {
 		return nil, "", fmt.Errorf("opening image: %w", err)
 	}
 	defer f.Close()
+
+	cfg, _, err := image.DecodeConfig(f)
+	if err != nil {
+		return nil, "", fmt.Errorf("decoding image config: %w", err)
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxImageDimension || cfg.Height > maxImageDimension || int64(cfg.Width)*int64(cfg.Height) > maxImagePixels {
+		return nil, "", fmt.Errorf("image dimensions %dx%d exceed allowed limits", cfg.Width, cfg.Height)
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		return nil, "", fmt.Errorf("rewinding image: %w", err)
+	}
 
 	img, _, err := image.Decode(f)
 	if err != nil {

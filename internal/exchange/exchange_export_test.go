@@ -58,7 +58,7 @@ func TestExportImportRoundTrip(t *testing.T) {
 	}
 
 	db2 := newTestDB(t)
-	if err := ImportJSON(db2, path, userID); err != nil {
+	if err := ImportJSON(db2, 0, path, userID); err != nil {
 		t.Fatalf("import error: %s", err)
 	}
 

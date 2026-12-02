@@ -8,6 +8,11 @@
     <div id="comments-list"></div>
     <hr>
     <form id="comment-form">
+      <input type="hidden" name="parent_id" id="comment-parent-id" value="">
+      <div id="comment-reply-banner" style="display:none; margin-bottom: 8px; font-size: 0.9em;">
+        Replying to <span id="comment-reply-target"></span>
+        <button type="button" onclick="nousComments.clearReply()">Cancel</button>
+      </div>
       <input type="text" name="name" placeholder="Your Name" required><br>
       <input type="email" name="email" placeholder="Your Email" required><br>
       <textarea name="content" placeholder="Your Comment" required></textarea><br>
@@ -22,15 +27,79 @@ var nousComments = {
     document.getElementById('comments-content').style.display = 'block';
     this.fetch();
   },
+  setReply: function(parentId, authorLabel) {
+    document.getElementById('comment-parent-id').value = parentId;
+    document.getElementById('comment-reply-target').textContent = authorLabel || 'comment';
+    document.getElementById('comment-reply-banner').style.display = 'block';
+    document.querySelector('#comment-form textarea[name="content"]').focus();
+  },
+  clearReply: function() {
+    document.getElementById('comment-parent-id').value = '';
+    document.getElementById('comment-reply-banner').style.display = 'none';
+  },
+  renderNode: function(post, depth) {
+    const item = document.createElement('div');
+    item.style.marginLeft = (depth * 20) + 'px';
+    item.style.padding = '8px 0';
+    item.style.borderLeft = depth > 0 ? '2px solid #ddd' : 'none';
+    if (depth > 0) item.style.paddingLeft = '12px';
+
+    const header = document.createElement('div');
+    header.style.fontSize = '0.9em';
+    header.style.marginBottom = '4px';
+    const author = document.createElement('strong');
+    const authorName = post.title || 'Anonymous';
+    author.textContent = authorName;
+    header.appendChild(author);
+
+    if (post.created_at) {
+      const date = document.createElement('span');
+      date.style.marginLeft = '8px';
+      date.style.opacity = '0.7';
+      date.textContent = new Date(post.created_at).toLocaleString();
+      header.appendChild(date);
+    }
+
+    const body = document.createElement('div');
+    body.style.whiteSpace = 'pre-wrap';
+    body.textContent = post.content || '';
+
+    const actions = document.createElement('div');
+    actions.style.marginTop = '4px';
+    const replyBtn = document.createElement('button');
+    replyBtn.type = 'button';
+    replyBtn.textContent = 'Reply';
+    replyBtn.style.fontSize = '0.8em';
+    replyBtn.onclick = function() { nousComments.setReply(post.id, authorName); };
+    actions.appendChild(replyBtn);
+
+    item.appendChild(header);
+    item.appendChild(body);
+    item.appendChild(actions);
+
+    if (Array.isArray(post.children)) {
+      post.children.forEach(function(child) {
+        item.appendChild(nousComments.renderNode(child, depth + 1));
+      });
+    }
+    return item;
+  },
   fetch: function() {
     const path = window.location.pathname;
     fetch('/api/comments?path=' + encodeURIComponent(path))
       .then(res => res.json())
       .then(data => {
         const list = document.getElementById('comments-list');
-        const pre = document.createElement('pre');
-        pre.textContent = JSON.stringify(data, null, 2);
-        list.replaceChildren(pre);
+        if (!Array.isArray(data) || data.length === 0) {
+          const empty = document.createElement('p');
+          empty.textContent = 'No comments yet.';
+          list.replaceChildren(empty);
+          return;
+        }
+        const nodes = data.map(function(post) {
+          return nousComments.renderNode(post, 0);
+        });
+        list.replaceChildren.apply(list, nodes);
       });
   },
   post: function(e) {
@@ -40,7 +109,8 @@ var nousComments = {
       path: window.location.pathname,
       name: form.name.value,
       email: form.email.value,
-      content: form.content.value
+      content: form.content.value,
+      parent_id: form.parent_id ? form.parent_id.value : ''
     };
     const csrf = document.cookie.split('; ').find(row => row.startsWith('csrf_token='));
     fetch('/api/comments', {
@@ -50,10 +120,16 @@ var nousComments = {
         'X-CSRF-Token': csrf ? decodeURIComponent(csrf.split('=')[1]) : ''
       },
       body: JSON.stringify(data)
-    }).then(() => this.fetch());
+    }).then(res => {
+      if (res.ok) {
+        form.content.value = '';
+        nousComments.clearReply();
+        nousComments.fetch();
+      }
+    });
   }
 };
-document.getElementById('comment-form').onsubmit = nousComments.post;
+document.getElementById('comment-form').onsubmit = function(e) { nousComments.post(e); };
 </script>
 {{end}}
 <footer>

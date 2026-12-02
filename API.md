@@ -112,8 +112,9 @@ operate on a specific site accept a `?site_id=N` query parameter
 | GET | `media` | List media (query: `folder_id`) |
 | GET | `media/{id}` | Get a media item |
 | POST | `media` | Upload files (multipart/form-data, field name `file`) |
-| PUT | `media/{id}` | Update media metadata |
-| PATCH | `media/{id}` | Regenerate thumbnails |
+| POST | `media/regenerate` | Regenerate thumbnails (admin) |
+| PUT | `media/{id}` | Replace media file |
+| PATCH | `media/{id}` | Update media metadata |
 | DELETE | `media/{id}` | Delete a media item |
 
 ### `folders`

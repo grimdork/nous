@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"net/http"
-	"strconv"
 
 	"github.com/grimdork/nous/internal/models"
 	"golang.org/x/crypto/bcrypt"
@@ -16,7 +15,10 @@ func (h *Handler) handleUsers(w http.ResponseWriter, r *http.Request, idStr stri
 	switch r.Method {
 	case "GET":
 		if idStr != "" {
-			id, _ := strconv.ParseInt(idStr, 10, 64)
+			id, ok := parseID(w, idStr)
+			if !ok {
+				return
+			}
 			u, err := h.db.GetUserByID(id)
 			if err != nil {
 				notFound(w, "User")

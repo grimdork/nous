@@ -1,6 +1,10 @@
 package exchange
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/grimdork/nous/internal/models"
+)
 
 func TestWpStatus(t *testing.T) {
 	tests := []struct {
@@ -70,9 +74,9 @@ func TestSlugify(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			got := slugify(tt.input)
+			got := models.Slugify(tt.input)
 			if got != tt.want {
-				t.Errorf("slugify(%q) = %q, want %q", tt.input, got, tt.want)
+				t.Errorf("models.Slugify(%q) = %q, want %q", tt.input, got, tt.want)
 			}
 		})
 	}

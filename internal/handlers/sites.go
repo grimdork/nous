@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"net/http"
-	"strconv"
 
 	"github.com/grimdork/nous/internal/models"
 )
@@ -15,7 +14,10 @@ func (h *Handler) handleSites(w http.ResponseWriter, r *http.Request, idStr stri
 	switch r.Method {
 	case "GET":
 		if idStr != "" {
-			id, _ := strconv.ParseInt(idStr, 10, 64)
+			id, ok := parseID(w, idStr)
+			if !ok {
+				return
+			}
 			site, err := h.db.GetSite(id)
 			if err != nil {
 				notFound(w, "Site")

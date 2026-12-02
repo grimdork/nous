@@ -7,7 +7,7 @@ import (
 	"github.com/grimdork/climate/fx"
 )
 
-func matchNavbarType(filter, pageType string) bool {
+func matchPageTypeFilter(filter, pageType string) bool {
 	if filter == "" {
 		return true
 	}
@@ -27,7 +27,7 @@ func (p *Publisher) loadNavbars(siteID int64, pageType string) []NavbarWithItems
 	}
 	var navData []NavbarWithItems
 	for _, n := range navbars {
-		if !matchNavbarType(n.PageTypeFilter, pageType) {
+		if !matchPageTypeFilter(n.PageTypeFilter, pageType) {
 			continue
 		}
 		items, err := p.db.ListNavbarItems(n.ID)

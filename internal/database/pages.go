@@ -7,18 +7,37 @@ import (
 	"github.com/grimdork/nous/internal/models"
 )
 
+const (
+	pageColumns  = `id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, comments_enabled, published_at, created_at, updated_at`
+	pageColumnsP = `p.id, p.site_id, p.type, p.title, p.slug, p.path, p.is_home, p.content, p.featured_media_id, p.gallery_id, p.gallery_type, p.author_id, p.status, p.template, p.attribution_profile_id, p.show_navbar, p.sidebar_mode, p.attachments_title, p.sidebar_pos, p.blog_style, p.posts_per_page, p.meta, p.comments_enabled, p.published_at, p.created_at, p.updated_at`
+)
+
+func pageScanDest(p *models.Page) []any {
+	return []any{
+		&p.ID, &p.SiteID, &p.Type, &p.Title, &p.Slug,
+		&p.Path, &p.IsHome,
+		&p.Content, &p.FeaturedMediaID, &p.GalleryID, &p.GalleryType, &p.AuthorID,
+		&p.Status, &p.Template, &p.AttributionProfileID, &p.ShowNavbar, &p.SidebarMode,
+		&p.AttachmentsTitle, &p.SidebarPos, &p.BlogStyle, &p.PostsPerPage, &p.Meta,
+		&p.CommentsEnabled, &p.PublishedAt, &p.CreatedAt, &p.UpdatedAt,
+	}
+}
+
+func scanPage(rows interface {
+	Scan(dest ...interface{}) error
+}, p *models.Page) error {
+	return rows.Scan(pageScanDest(p)...)
+}
+
 func (db *DB) CreatePage(p *models.Page) (*models.Page, error) {
 	created := &models.Page{}
-	err := db.QueryRowQ(
+	row := db.QueryRowQ(
 		`INSERT INTO pages (site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, comments_enabled)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		 RETURNING id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, comments_enabled, published_at, created_at, updated_at`,
+		 RETURNING `+pageColumns,
 		p.SiteID, p.Type, p.Title, p.Slug, p.Path, p.IsHome, p.Content, p.FeaturedMediaID, p.GalleryID, p.GalleryType, p.AuthorID, p.Status, p.Template, p.AttributionProfileID, p.ShowNavbar, p.SidebarMode, p.AttachmentsTitle, p.SidebarPos, p.BlogStyle, p.PostsPerPage, p.Meta, p.CommentsEnabled,
-	).Scan(&created.ID, &created.SiteID, &created.Type, &created.Title, &created.Slug,
-		&created.Path, &created.IsHome,
-		&created.Content, &created.FeaturedMediaID, &created.GalleryID, &created.GalleryType, &created.AuthorID,
-		&created.Status, &created.Template, &created.AttributionProfileID, &created.ShowNavbar, &created.SidebarMode, &created.AttachmentsTitle, &created.SidebarPos, &created.BlogStyle, &created.PostsPerPage, &created.Meta, &created.CommentsEnabled, &created.PublishedAt, &created.CreatedAt, &created.UpdatedAt)
-	if err != nil {
+	)
+	if err := scanPage(row, created); err != nil {
 		return nil, fmt.Errorf("creating page: %w", err)
 	}
 	if p.IsHome {
@@ -29,20 +48,10 @@ func (db *DB) CreatePage(p *models.Page) (*models.Page, error) {
 	return created, nil
 }
 
-func scanPage(rows interface {
-	Scan(dest ...interface{}) error
-}, p *models.Page) error {
-	return rows.Scan(&p.ID, &p.SiteID, &p.Type, &p.Title, &p.Slug,
-		&p.Path, &p.IsHome,
-		&p.Content, &p.FeaturedMediaID, &p.GalleryID, &p.GalleryType, &p.AuthorID,
-		&p.Status, &p.Template, &p.AttributionProfileID, &p.ShowNavbar, &p.SidebarMode, &p.AttachmentsTitle, &p.SidebarPos, &p.BlogStyle, &p.PostsPerPage, &p.Meta, &p.CommentsEnabled, &p.PublishedAt, &p.CreatedAt, &p.UpdatedAt)
-}
-
 func (db *DB) GetPage(siteID int64, id int64) (*models.Page, error) {
 	p := &models.Page{}
 	err := db.QueryRowQ(
-		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, comments_enabled, published_at, created_at, updated_at
-		 FROM pages WHERE site_id = ? AND id = ?`, siteID, id,
+		`SELECT `+pageColumns+` FROM pages WHERE site_id = ? AND id = ?`, siteID, id,
 	)
 	if err := scanPage(err, p); err != nil {
 		return nil, fmt.Errorf("getting page: %w", err)
@@ -53,8 +62,7 @@ func (db *DB) GetPage(siteID int64, id int64) (*models.Page, error) {
 func (db *DB) GetPageBySlug(siteID int64, slug string) (*models.Page, error) {
 	p := &models.Page{}
 	err := db.QueryRowQ(
-		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, comments_enabled, published_at, created_at, updated_at
-		 FROM pages WHERE site_id = ? AND slug = ?`, siteID, slug,
+		`SELECT `+pageColumns+` FROM pages WHERE site_id = ? AND slug = ?`, siteID, slug,
 	)
 	if err := scanPage(err, p); err != nil {
 		return nil, fmt.Errorf("getting page by slug: %w", err)
@@ -64,10 +72,11 @@ func (db *DB) GetPageBySlug(siteID int64, slug string) (*models.Page, error) {
 
 func (db *DB) GetPublishedPageByPath(siteID int64, path string) (*models.Page, error) {
 	p := &models.Page{}
+	trimmed := strings.Trim(path, "/")
 	err := db.QueryRowQ(
-		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, comments_enabled, published_at, created_at, updated_at
-		 FROM pages WHERE site_id = ? AND status = 'published' AND ((? = '/' AND is_home = 1) OR path = ?) LIMIT 1`,
-		siteID, path, strings.Trim(path, "/"),
+		`SELECT `+pageColumns+`
+		 FROM pages WHERE site_id = ? AND status = 'published' AND ((? = '/' AND is_home = 1) OR path = ? OR (path = '' AND slug = ?) OR (? = 'blog' AND (type = 'blog' OR sidebar_mode = 'blog'))) ORDER BY is_home DESC LIMIT 1`,
+		siteID, path, trimmed, trimmed, trimmed,
 	)
 	if err := scanPage(err, p); err != nil {
 		return nil, fmt.Errorf("getting published page by path: %w", err)
@@ -78,7 +87,7 @@ func (db *DB) GetPublishedPageByPath(siteID int64, path string) (*models.Page, e
 func (db *DB) GetHomePage(siteID int64) (*models.Page, error) {
 	p := &models.Page{}
 	err := db.QueryRowQ(
-		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, comments_enabled, published_at, created_at, updated_at
+		`SELECT `+pageColumns+`
 		 FROM pages WHERE site_id = ? AND is_home = 1 AND status = 'published' ORDER BY updated_at DESC LIMIT 1`, siteID,
 	)
 	if err := scanPage(err, p); err != nil {
@@ -106,7 +115,7 @@ func (db *DB) ListPages(siteID int64, pageType, status string, offset, limit int
 	args = append(args, limit, offset)
 
 	rows, err := db.QueryQ(
-		`SELECT id, site_id, type, title, slug, path, is_home, content, featured_media_id, gallery_id, gallery_type, author_id, status, template, attribution_profile_id, show_navbar, sidebar_mode, attachments_title, sidebar_pos, blog_style, posts_per_page, meta, comments_enabled, published_at, created_at, updated_at
+		`SELECT `+pageColumns+`
 		 FROM pages WHERE `+where+` ORDER BY is_home DESC, created_at DESC LIMIT ? OFFSET ?`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("listing pages: %w", err)

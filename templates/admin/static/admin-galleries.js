@@ -44,7 +44,8 @@ function showGalleryForm(id, gallery) {
   html += '<input type="hidden" id="gallery-id" value="' + id + '">' +
     '<div class="form-group"><label>Title</label><input id="gallery-title" class="pure-input-1" value="' + esc(gallery.title || '') + '"></div>' +
     '<div class="form-group"><label>Slug</label><input id="gallery-slug" class="pure-input-1" value="' + esc(gallery.slug || '') + '"></div>' +
-    '<div class="form-group"><label>Description</label><textarea id="gallery-desc" class="pure-input-1" rows="3">' + esc(gallery.description || '') + '</textarea></div>';
+    '<div class="form-group"><label>Description</label><textarea id="gallery-desc" class="pure-input-1" rows="3">' + esc(gallery.description || '') + '</textarea></div>' +
+    '<div class="form-group"><label><input type="checkbox" id="gallery-comments-enabled"' + (gallery.comments_enabled ? ' checked' : '') + '> Enable comments</label></div>';
 
   if (isEdit && gallery.media) {
     html += '<h4 style="margin:1rem 0 0.5rem">Images</h4>' +

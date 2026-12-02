@@ -14,8 +14,13 @@ func (h *Handler) handleThemeFiles(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, "Theme name required")
 		return
 	}
+	safeName, err := safeThemeName(name)
+	if err != nil {
+		badRequest(w, "Invalid theme name")
+		return
+	}
 
-	themeDir := filepath.Join(h.cfg.DataDir, "themes", name)
+	themeDir := filepath.Join(h.cfg.DataDir, "themes", safeName)
 	if _, err := os.Stat(themeDir); os.IsNotExist(err) {
 		notFound(w, "Theme")
 		return

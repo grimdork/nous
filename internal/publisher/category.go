@@ -71,6 +71,7 @@ func (p *Publisher) publishCategoryPages(siteID int64) error {
 			"CategoryColumns": catCols,
 			"AllCategories":   cats,
 			"SidebarPos":      "right",
+			"CommentsEnabled": false,
 		}
 		if err := os.MkdirAll(catOutDir, 0755); err != nil {
 			return fmt.Errorf("creating category page directory: %w", err)
@@ -81,7 +82,7 @@ func (p *Publisher) publishCategoryPages(siteID int64) error {
 
 		footerHTML3, footerFilter3 := p.loadFooter(siteID)
 		data["SiteFooter"] = footerHTML3
-		data["ShowFooter"] = footerHTML3 != "" && matchFooterType(footerFilter3, "category")
+		data["ShowFooter"] = footerHTML3 != "" && matchPageTypeFilter(footerFilter3, "category")
 
 		outPath := filepath.Join(catOutDir, "index.html")
 		f, err := os.Create(outPath)

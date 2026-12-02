@@ -131,6 +131,21 @@ func parseID(w http.ResponseWriter, idStr string) (int64, bool) {
 	return id, true
 }
 
+func parsePagination(r *http.Request, defaultLimit, maxLimit int) (offset, limit int) {
+	offset, _ = strconv.Atoi(r.URL.Query().Get("offset"))
+	if offset < 0 {
+		offset = 0
+	}
+	limit, _ = strconv.Atoi(r.URL.Query().Get("limit"))
+	if limit <= 0 {
+		limit = defaultLimit
+	}
+	if maxLimit > 0 && limit > maxLimit {
+		limit = maxLimit
+	}
+	return offset, limit
+}
+
 func serverError(w http.ResponseWriter, err error) {
 	fx.Flogln(os.Stderr, "HTTP error: {}", err)
 	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Internal server error"})

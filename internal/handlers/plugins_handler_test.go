@@ -468,4 +468,3 @@ func TestListPluginsShowsEnabledStatus(t *testing.T) {
 		t.Fatalf("expected 1 disabled plugin, got %d", disabledCount)
 	}
 }
-

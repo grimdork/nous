@@ -78,14 +78,6 @@ func (db *DB) UpdateProfileForSite(siteID, id int64, name, slug string) error {
 	return nil
 }
 
-func (db *DB) DeleteProfile(id int64) error {
-	_, err := db.ExecQ("DELETE FROM attribution_profiles WHERE id = ?", id)
-	if err != nil {
-		return fmt.Errorf("deleting profile: %w", err)
-	}
-	return nil
-}
-
 func (db *DB) DeleteProfileForSite(siteID, id int64) error {
 	_, err := db.ExecQ("DELETE FROM attribution_profiles WHERE id = ? AND site_id = ?", id, siteID)
 	if err != nil {

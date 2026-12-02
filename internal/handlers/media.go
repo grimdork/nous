@@ -3,11 +3,14 @@ package handlers
 import (
 	"fmt"
 	"io"
+	"mime"
+	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/media"
@@ -43,7 +46,10 @@ func (h *Handler) handleMedia(w http.ResponseWriter, r *http.Request, idStr stri
 	switch r.Method {
 	case "GET":
 		if idStr != "" {
-			id, _ := strconv.ParseInt(idStr, 10, 64)
+			id, ok := parseID(w, idStr)
+			if !ok {
+				return
+			}
 			med, err := h.db.GetMediaForSite(siteID, id)
 			if err != nil {
 				notFound(w, "Media")
@@ -56,36 +62,33 @@ func (h *Handler) handleMedia(w http.ResponseWriter, r *http.Request, idStr stri
 			writeJSON(w, http.StatusOK, map[string]any{"media": med})
 			return
 		}
-		offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
-		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+		offset, limit := parsePagination(r, 50, 200)
 		var folderID *int64
 		if fid := r.URL.Query().Get("folder_id"); fid != "" {
 			if v, err := strconv.ParseInt(fid, 10, 64); err == nil && v > 0 {
 				folderID = &v
 			}
 		}
-		var items []models.Media
-		var err error
+		folders, ferr := h.db.ListMediaFolders(siteID)
+		if ferr != nil {
+			serverError(w, ferr)
+			return
+		}
 		if user.IsContributor() {
-			folders, ferr := h.db.ListMediaFolders(siteID)
-			if ferr == nil {
-				for _, f := range folders {
-					if strings.Contains(f.Name, fmt.Sprintf("User %d", user.ID)) ||
-						strings.Contains(f.Name, user.DisplayName) {
-						folderID = &f.ID
-						break
-					}
+			for _, f := range folders {
+				if strings.Contains(f.Name, fmt.Sprintf("User %d", user.ID)) ||
+					strings.Contains(f.Name, user.DisplayName) {
+					folderID = &f.ID
+					break
 				}
 			}
-			items, err = h.db.ListMedia(siteID, folderID, offset, limit)
-		} else {
-			items, err = h.db.ListMedia(siteID, folderID, offset, limit)
 		}
+		items, err := h.db.ListMedia(siteID, folderID, offset, limit)
 		if err != nil {
 			serverError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"media": items})
+		writeJSON(w, http.StatusOK, map[string]any{"media": items, "folders": folders})
 
 	case "POST":
 		if idStr == "regenerate" {
@@ -188,7 +191,9 @@ func (h *Handler) handleMedia(w http.ResponseWriter, r *http.Request, idStr stri
 			serverError(w, err)
 			return
 		}
-		os.Remove(filepath.Join(h.cfg.DataDir, "sites", fmt.Sprint(siteID), med.Path))
+		if err := os.Remove(filepath.Join(h.cfg.DataDir, "sites", fmt.Sprint(siteID), med.Path)); err != nil && !os.IsNotExist(err) {
+			fx.Flogln(os.Stderr, "Removing media file {}: {}", med.Path, err)
+		}
 		writeOK(w)
 
 	default:
@@ -267,6 +272,8 @@ func (h *Handler) handleMediaFolders(w http.ResponseWriter, r *http.Request, idS
 	}
 }
 
+var uploadSeq atomic.Uint64
+
 func (h *Handler) uploadMedia(w http.ResponseWriter, r *http.Request, siteID int64, user *models.User, replaceID int64, folderID *int64) {
 	r.Body = http.MaxBytesReader(w, r.Body, 100<<20)
 	if err := r.ParseMultipartForm(32 << 20); err != nil {
@@ -302,7 +309,11 @@ func (h *Handler) uploadMedia(w http.ResponseWriter, r *http.Request, siteID int
 					badRequest(w, fmt.Sprintf("File too large (max %d bytes)", restrictedMax))
 					return
 				}
-				mimeType := header.Header.Get("Content-Type")
+				mimeType, err := sniffHeaderMime(header)
+				if err != nil {
+					serverError(w, err)
+					return
+				}
 				if !allowedTypes[mimeType] {
 					badRequest(w, fmt.Sprintf("File type %s is not allowed", mimeType))
 					return
@@ -363,7 +374,7 @@ func (h *Handler) uploadMedia(w http.ResponseWriter, r *http.Request, siteID int
 		}
 
 		ext := filepath.Ext(header.Filename)
-		filename := fmt.Sprintf("%d%s", models.TimestampNow().UnixMilli(), ext)
+		filename := fmt.Sprintf("%d-%d%s", models.TimestampNow().UnixMilli(), uploadSeq.Add(1), ext)
 		dst := filepath.Join(mediaDir, filename)
 
 		out, err := os.Create(dst)
@@ -400,7 +411,9 @@ func (h *Handler) uploadMedia(w http.ResponseWriter, r *http.Request, siteID int
 				return
 			}
 			srcPath := filepath.Join(h.cfg.DataDir, "sites", fmt.Sprint(siteID), res.OldPath)
-			os.Remove(srcPath)
+			if err := os.Remove(srcPath); err != nil && !os.IsNotExist(err) {
+				fx.Flogln(os.Stderr, "Removing replaced media file {}: {}", srcPath, err)
+			}
 		}
 
 		if media.IsImage(med.MimeType) {
@@ -429,6 +442,25 @@ func (h *Handler) uploadMedia(w http.ResponseWriter, r *http.Request, siteID int
 	}
 
 	writeJSON(w, http.StatusCreated, map[string]any{"media": created, "count": len(created)})
+}
+
+func sniffHeaderMime(header *multipart.FileHeader) (string, error) {
+	f, err := header.Open()
+	if err != nil {
+		return "", fmt.Errorf("opening uploaded file: %w", err)
+	}
+	defer f.Close()
+
+	buf := make([]byte, 512)
+	n, err := io.ReadFull(f, buf)
+	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+		return "", fmt.Errorf("reading uploaded file header: %w", err)
+	}
+	detected := http.DetectContentType(buf[:n])
+	if mediaType, _, err := mime.ParseMediaType(detected); err == nil {
+		return mediaType, nil
+	}
+	return detected, nil
 }
 
 func (h *Handler) regenerateThumbnails(w http.ResponseWriter, r *http.Request, siteID int64, user *models.User) {

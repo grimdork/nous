@@ -148,7 +148,7 @@ func dbModule(db *database.DB, cfg *config.Config, pluginID string) map[string]t
 			sqlStr := fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)", fullTableName, colStr, phStr)
 
 			var id int64
-			if db.Driver == "postgres" {
+			if db.Driver != "sqlite" {
 				insertSQL := sqlStr + " RETURNING id"
 				err := db.QueryRowQ(insertSQL, vals...).Scan(&id)
 				if err != nil {

@@ -1,14 +1,15 @@
 package handlers
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
-	"os"
 
 	"github.com/grimdork/climate/fx"
 	"github.com/grimdork/nous/internal/models"
@@ -44,6 +45,14 @@ func (s *slidingWindowLimit) allow(key string) bool {
 	for _, t := range traces {
 		if t.After(cutoff) {
 			kept = append(kept, t)
+		}
+	}
+
+	if len(s.traces) > 1024 {
+		for k, timestamps := range s.traces {
+			if len(timestamps) == 0 || !timestamps[len(timestamps)-1].After(cutoff) {
+				delete(s.traces, k)
+			}
 		}
 	}
 
@@ -98,15 +107,22 @@ func (h *Handler) handlePluginPublicEndpoint(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	bodyBytes, err := io.ReadAll(r.Body)
+	if err != nil {
+		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "Request body too large"})
+		return
+	}
+	if bodyBytes == nil {
+		bodyBytes = []byte{}
+	}
+	r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	_ = r.ParseForm()
+
 	email := r.FormValue("email")
 	if email != "" && !pluginEmailLimit.allow(email) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "Too many submissions from this email address"})
 		return
-	}
-
-	bodyBytes, _ := io.ReadAll(r.Body)
-	if bodyBytes == nil {
-		bodyBytes = []byte{}
 	}
 
 	form := make(map[string]interface{})
@@ -186,6 +202,8 @@ func (h *Handler) handleMessages(w http.ResponseWriter, r *http.Request, idStr s
 		return
 	}
 
+	siteID := h.getSiteID(r)
+
 	switch r.Method {
 	case "GET":
 		if idStr != "" {
@@ -193,7 +211,7 @@ func (h *Handler) handleMessages(w http.ResponseWriter, r *http.Request, idStr s
 			if !ok {
 				return
 			}
-			msg, err := h.db.GetPluginMessage(id)
+			msg, err := h.db.GetPluginMessage(siteID, id)
 			if err != nil {
 				notFound(w, "Message")
 				return
@@ -202,7 +220,6 @@ func (h *Handler) handleMessages(w http.ResponseWriter, r *http.Request, idStr s
 			return
 		}
 
-		siteID := h.getSiteID(r)
 		pluginID := r.URL.Query().Get("plugin_id")
 		status := r.URL.Query().Get("status")
 		recipientStr := r.URL.Query().Get("recipient_user_id")
@@ -245,7 +262,7 @@ func (h *Handler) handleMessages(w http.ResponseWriter, r *http.Request, idStr s
 			badRequest(w, "status required")
 			return
 		}
-		if err := h.db.UpdatePluginMessageStatus(id, body.Status); err != nil {
+		if err := h.db.UpdatePluginMessageStatus(siteID, id, body.Status); err != nil {
 			serverError(w, err)
 			return
 		}
@@ -256,7 +273,7 @@ func (h *Handler) handleMessages(w http.ResponseWriter, r *http.Request, idStr s
 		if !ok {
 			return
 		}
-		if err := h.db.DeletePluginMessage(id); err != nil {
+		if err := h.db.DeletePluginMessage(siteID, id); err != nil {
 			serverError(w, err)
 			return
 		}

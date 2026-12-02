@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/grimdork/nous/internal/models"
@@ -56,7 +55,6 @@ func (h *Handler) servePublic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	r.URL.Path = path
 	fs.ServeHTTP(w, r)
 }
 
@@ -147,9 +145,7 @@ func (h *Handler) handleSearch(w http.ResponseWriter, r *http.Request, siteID in
 }
 
 func (h *Handler) handlePosts(w http.ResponseWriter, r *http.Request, siteID int64) {
-	offsetStr := r.URL.Query().Get("offset")
-	offset, _ := strconv.Atoi(offsetStr)
-	limit := 5
+	offset, limit := parsePagination(r, 5, 50)
 	catSlug := r.URL.Query().Get("category")
 	tagSlug := r.URL.Query().Get("tag")
 

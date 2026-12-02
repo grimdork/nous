@@ -80,7 +80,7 @@ async function createMediaFolder() {
 async function saveMediaFolder() {
   var name = document.getElementById('media-folder-name').value.trim();
   if (!name) { showToast('Name is required'); return; }
-  var res = await apiFetch(AdminPath + 'api/media/folders', {
+  var res = await apiFetch(AdminPath + 'api/folders', {
     method: 'POST', body: JSON.stringify({ name: name })
   });
   if (res.error) { showToast('Error: ' + res.error); return; }
@@ -100,7 +100,7 @@ async function renameMediaFolder(id, currentName) {
 async function doRenameMediaFolder(id) {
   var name = document.getElementById('media-folder-rename').value.trim();
   if (!name) { showToast('Name is required'); return; }
-  var res = await apiFetch(AdminPath + 'api/media/folders/' + id, {
+  var res = await apiFetch(AdminPath + 'api/folders/' + id, {
     method: 'PUT', body: JSON.stringify({ name: name })
   });
   if (res.error) { showToast('Error: ' + res.error); return; }
@@ -111,7 +111,7 @@ async function doRenameMediaFolder(id) {
 
 async function deleteMediaFolder(id) {
   if (!await confirmModal('Delete this folder? Files will not be deleted.')) return;
-  var res = await apiFetch(AdminPath + 'api/media/folders/' + id, { method: 'DELETE' });
+  var res = await apiFetch(AdminPath + 'api/folders/' + id, { method: 'DELETE' });
   if (res.error) { showToast('Error: ' + res.error); return; }
   showToast('Folder deleted');
   navigateTo('media');
@@ -154,7 +154,7 @@ async function previewMedia(id) {
 async function saveMediaMeta(id) {
   var alt = document.getElementById('media-alt').value;
   var res = await apiFetch(AdminPath + 'api/media/' + id, {
-    method: 'PUT', body: JSON.stringify({ alt_text: alt })
+    method: 'PATCH', body: JSON.stringify({ alt_text: alt })
   });
   if (res.error) { showToast('Error: ' + res.error); return; }
   closeModal();
@@ -199,7 +199,7 @@ async function deleteMedia(id) {
 }
 
 async function regenerateThumbnails() {
-  var res = await apiFetch(AdminPath + 'api/media/thumbnails', { method: 'POST' });
+  var res = await apiFetch(AdminPath + 'api/media/regenerate', { method: 'POST' });
   if (res.error) { showToast('Error: ' + res.error); return; }
   showToast('Thumbnails regenerated');
 }

@@ -58,6 +58,18 @@ func (db *DB) ReplaceMedia(ctx context.Context, replaceID int64, med *models.Med
 	return &result, nil
 }
 
+const mediaColumns = `id, site_id, folder_id, filename, original_name, path, mime_type, size_bytes, width, height, thumbnail_path, alt_text, description, uploaded_by, created_at`
+
+func scanMedia(row interface {
+	Scan(dest ...interface{}) error
+}, m *models.Media) error {
+	return row.Scan(
+		&m.ID, &m.SiteID, &m.FolderID, &m.Filename, &m.OriginalName, &m.Path,
+		&m.MimeType, &m.SizeBytes, &m.Width, &m.Height,
+		&m.ThumbnailPath, &m.AltText, &m.Description, &m.UploadedBy, &m.CreatedAt,
+	)
+}
+
 func (db *DB) CreateMedia(m *models.Media) (*models.Media, error) {
 	if m.FolderID != nil {
 		var count int
@@ -69,16 +81,14 @@ func (db *DB) CreateMedia(m *models.Media) (*models.Media, error) {
 		}
 	}
 	created := &models.Media{}
-	err := db.QueryRowQ(
+	row := db.QueryRowQ(
 		`INSERT INTO media (site_id, folder_id, filename, original_name, path, mime_type, size_bytes, width, height, thumbnail_path, alt_text, description, uploaded_by)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		 RETURNING id, site_id, folder_id, filename, original_name, path, mime_type, size_bytes, width, height, thumbnail_path, alt_text, description, uploaded_by, created_at`,
+		 RETURNING `+mediaColumns,
 		m.SiteID, m.FolderID, m.Filename, m.OriginalName, m.Path, m.MimeType, m.SizeBytes, m.Width, m.Height,
 		m.ThumbnailPath, m.AltText, m.Description, m.UploadedBy,
-	).Scan(&created.ID, &created.SiteID, &created.FolderID, &created.Filename, &created.OriginalName, &created.Path,
-		&created.MimeType, &created.SizeBytes, &created.Width, &created.Height,
-		&created.ThumbnailPath, &created.AltText, &created.Description, &created.UploadedBy, &created.CreatedAt)
-	if err != nil {
+	)
+	if err := scanMedia(row, created); err != nil {
 		return nil, fmt.Errorf("creating media: %w", err)
 	}
 	return created, nil
@@ -86,13 +96,8 @@ func (db *DB) CreateMedia(m *models.Media) (*models.Media, error) {
 
 func (db *DB) GetMedia(id int64) (*models.Media, error) {
 	m := &models.Media{}
-	err := db.QueryRowQ(
-		`SELECT id, site_id, folder_id, filename, original_name, path, mime_type, size_bytes, width, height, thumbnail_path, alt_text, description, uploaded_by, created_at
-		 FROM media WHERE id = ?`, id,
-	).Scan(&m.ID, &m.SiteID, &m.FolderID, &m.Filename, &m.OriginalName, &m.Path,
-		&m.MimeType, &m.SizeBytes, &m.Width, &m.Height,
-		&m.ThumbnailPath, &m.AltText, &m.Description, &m.UploadedBy, &m.CreatedAt)
-	if err != nil {
+	row := db.QueryRowQ(`SELECT `+mediaColumns+` FROM media WHERE id = ?`, id)
+	if err := scanMedia(row, m); err != nil {
 		return nil, fmt.Errorf("getting media: %w", err)
 	}
 	return m, nil
@@ -100,13 +105,8 @@ func (db *DB) GetMedia(id int64) (*models.Media, error) {
 
 func (db *DB) GetMediaForSite(siteID, id int64) (*models.Media, error) {
 	m := &models.Media{}
-	err := db.QueryRowQ(
-		`SELECT id, site_id, folder_id, filename, original_name, path, mime_type, size_bytes, width, height, thumbnail_path, alt_text, description, uploaded_by, created_at
-		 FROM media WHERE id = ? AND site_id = ?`, id, siteID,
-	).Scan(&m.ID, &m.SiteID, &m.FolderID, &m.Filename, &m.OriginalName, &m.Path,
-		&m.MimeType, &m.SizeBytes, &m.Width, &m.Height, &m.ThumbnailPath,
-		&m.AltText, &m.Description, &m.UploadedBy, &m.CreatedAt)
-	if err != nil {
+	row := db.QueryRowQ(`SELECT `+mediaColumns+` FROM media WHERE id = ? AND site_id = ?`, id, siteID)
+	if err := scanMedia(row, m); err != nil {
 		return nil, fmt.Errorf("getting site media: %w", err)
 	}
 	return m, nil
@@ -119,11 +119,11 @@ func (db *DB) ListMedia(siteID int64, folderID *int64, offset, limit int) ([]mod
 	var rowsq string
 	var args []any
 	if folderID != nil {
-		rowsq = `SELECT id, site_id, folder_id, filename, original_name, path, mime_type, size_bytes, width, height, thumbnail_path, alt_text, description, uploaded_by, created_at
+		rowsq = `SELECT ` + mediaColumns + `
 		 FROM media WHERE site_id = ? AND folder_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?`
 		args = []any{siteID, *folderID, limit, offset}
 	} else {
-		rowsq = `SELECT id, site_id, folder_id, filename, original_name, path, mime_type, size_bytes, width, height, thumbnail_path, alt_text, description, uploaded_by, created_at
+		rowsq = `SELECT ` + mediaColumns + `
 		 FROM media WHERE site_id = ? AND folder_id IS NULL ORDER BY created_at DESC LIMIT ? OFFSET ?`
 		args = []any{siteID, limit, offset}
 	}
@@ -136,9 +136,7 @@ func (db *DB) ListMedia(siteID int64, folderID *int64, offset, limit int) ([]mod
 	var items []models.Media
 	for rows.Next() {
 		var m models.Media
-		if err := rows.Scan(&m.ID, &m.SiteID, &m.FolderID, &m.Filename, &m.OriginalName, &m.Path,
-			&m.MimeType, &m.SizeBytes, &m.Width, &m.Height,
-			&m.ThumbnailPath, &m.AltText, &m.Description, &m.UploadedBy, &m.CreatedAt); err != nil {
+		if err := scanMedia(rows, &m); err != nil {
 			return nil, fmt.Errorf("scanning media: %w", err)
 		}
 		items = append(items, m)
@@ -150,7 +148,7 @@ func (db *DB) ListMediaByIDs(ids []int64) ([]models.Media, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	q := `SELECT id, site_id, folder_id, filename, original_name, path, mime_type, size_bytes, width, height, thumbnail_path, alt_text, description, uploaded_by, created_at
+	q := `SELECT ` + mediaColumns + `
 		 FROM media WHERE id IN (`
 	args := make([]any, len(ids))
 	for i, id := range ids {
@@ -170,9 +168,7 @@ func (db *DB) ListMediaByIDs(ids []int64) ([]models.Media, error) {
 	var items []models.Media
 	for rows.Next() {
 		var m models.Media
-		if err := rows.Scan(&m.ID, &m.SiteID, &m.FolderID, &m.Filename, &m.OriginalName, &m.Path,
-			&m.MimeType, &m.SizeBytes, &m.Width, &m.Height,
-			&m.ThumbnailPath, &m.AltText, &m.Description, &m.UploadedBy, &m.CreatedAt); err != nil {
+		if err := scanMedia(rows, &m); err != nil {
 			return nil, fmt.Errorf("scanning media: %w", err)
 		}
 		items = append(items, m)

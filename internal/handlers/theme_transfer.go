@@ -112,10 +112,15 @@ func (h *Handler) importTheme(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(f.Name, "theme.json") && !f.FileInfo().IsDir() {
 			rc, err := f.Open()
 			if err != nil {
-				continue
+				serverError(w, err)
+				return
 			}
-			tjData, _ := io.ReadAll(rc)
+			tjData, err := io.ReadAll(rc)
 			rc.Close()
+			if err != nil {
+				serverError(w, err)
+				return
+			}
 
 			var tj struct {
 				Name string `json:"name"`
@@ -154,18 +159,24 @@ func (h *Handler) importTheme(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if err := os.MkdirAll(filepath.Dir(dstPath), 0755); err != nil {
-			continue
+			serverError(w, err)
+			return
 		}
 		rc, err := f.Open()
 		if err != nil {
-			continue
+			serverError(w, err)
+			return
 		}
 		content, err := io.ReadAll(rc)
 		rc.Close()
 		if err != nil {
-			continue
+			serverError(w, err)
+			return
 		}
-		os.WriteFile(dstPath, content, 0644)
+		if err := os.WriteFile(dstPath, content, 0644); err != nil {
+			serverError(w, err)
+			return
+		}
 	}
 
 	info := themeInfo{Name: themeName}

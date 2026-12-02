@@ -118,6 +118,7 @@ func (p *Publisher) publishBlogFront(siteID int64, allPages []models.Page) error
 		"PageType":        "blog",
 		"SidebarMode":     "blog",
 		"Site":            site,
+		"CommentsEnabled": blogPage.CommentsEnabled,
 		"Settings":        settings,
 		"NavbarWithItems": navData,
 		"Sidebars":        sidebarData,
@@ -143,7 +144,7 @@ func (p *Publisher) publishBlogFront(siteID int64, allPages []models.Page) error
 
 	footerHTML2, footerFilter2 := p.loadFooter(siteID)
 	data["SiteFooter"] = footerHTML2
-	data["ShowFooter"] = footerHTML2 != "" && matchFooterType(footerFilter2, "blog")
+	data["ShowFooter"] = footerHTML2 != "" && matchPageTypeFilter(footerFilter2, "blog")
 
 	outPath := filepath.Join(outDir, "index.html")
 	f, err := os.Create(outPath)

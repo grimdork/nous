@@ -102,7 +102,7 @@ func (h *Handler) serveCommentsPOST(w http.ResponseWriter, r *http.Request) {
 			notFound(w, "Parent comment")
 			return
 		}
-		post, err = h.comments.CreatePost(r.Context(), req.ParentID, userID, req.Name, req.Content, perms)
+		post, err = h.comments.CreatePost(r.Context(), req.ParentID, userID, req.Content, perms)
 	}
 
 	if err != nil {

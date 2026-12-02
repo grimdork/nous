@@ -664,7 +664,7 @@ async function savePost(id, publish) {
 
 async function deletePost(id) {
   if (!await confirmModal('Delete this post? This cannot be undone.')) return;
-  var res = await apiFetch(AdminPath + 'api/posts/' + id, { method: 'DELETE' });
+  var res = await apiFetch(AdminPath + 'api/pages/' + id, { method: 'DELETE' });
   if (res.error) { console.error('API error:', res.error); showToast('Error: ' + res.error); return; }
   window.currentQuillEditor = null;
   closeModal();

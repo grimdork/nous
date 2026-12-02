@@ -16,13 +16,20 @@ func (h *Handler) handleGalleries(w http.ResponseWriter, r *http.Request, idStr 
 	switch r.Method {
 	case "GET":
 		if idStr != "" {
-			id, _ := strconv.ParseInt(idStr, 10, 64)
+			id, ok := parseID(w, idStr)
+			if !ok {
+				return
+			}
 			g, err := h.db.GetGallery(siteID, id)
 			if err != nil {
 				notFound(w, "Gallery")
 				return
 			}
-			cats, _ := h.db.ListGalleryCategories(id)
+			cats, err := h.db.ListGalleryCategories(id)
+			if err != nil {
+				serverError(w, err)
+				return
+			}
 			writeJSON(w, http.StatusOK, map[string]any{"gallery": g, "categories": cats})
 			return
 		}
@@ -35,9 +42,10 @@ func (h *Handler) handleGalleries(w http.ResponseWriter, r *http.Request, idStr 
 
 	case "POST":
 		var body struct {
-			Title       string `json:"title"`
-			Slug        string `json:"slug"`
-			Description string `json:"description"`
+			Title           string `json:"title"`
+			Slug            string `json:"slug"`
+			Description     string `json:"description"`
+			CommentsEnabled bool   `json:"comments_enabled"`
 		}
 		if !decodeJSON(w, r, &body) {
 			return
@@ -47,10 +55,11 @@ func (h *Handler) handleGalleries(w http.ResponseWriter, r *http.Request, idStr 
 			return
 		}
 		g := &models.Gallery{
-			SiteID:      siteID,
-			Title:       body.Title,
-			Slug:        body.Slug,
-			Description: body.Description,
+			SiteID:          siteID,
+			Title:           body.Title,
+			Slug:            body.Slug,
+			Description:     body.Description,
+			CommentsEnabled: body.CommentsEnabled,
 		}
 		created, err := h.db.CreateGallery(g)
 		if err != nil {
@@ -71,10 +80,11 @@ func (h *Handler) handleGalleries(w http.ResponseWriter, r *http.Request, idStr 
 			return
 		}
 		var body struct {
-			Title       string `json:"title"`
-			Slug        string `json:"slug"`
-			Description string `json:"description"`
-			ThumbnailID *int64 `json:"thumbnail_id"`
+			Title           string `json:"title"`
+			Slug            string `json:"slug"`
+			Description     string `json:"description"`
+			ThumbnailID     *int64 `json:"thumbnail_id"`
+			CommentsEnabled *bool  `json:"comments_enabled"`
 		}
 		if !decodeJSON(w, r, &body) {
 			return
@@ -87,6 +97,9 @@ func (h *Handler) handleGalleries(w http.ResponseWriter, r *http.Request, idStr 
 		}
 		g.Description = body.Description
 		g.ThumbnailID = body.ThumbnailID
+		if body.CommentsEnabled != nil {
+			g.CommentsEnabled = *body.CommentsEnabled
+		}
 		if err := h.db.UpdateGallery(siteID, g); err != nil {
 			serverError(w, err)
 			return

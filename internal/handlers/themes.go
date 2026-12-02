@@ -50,7 +50,12 @@ func (h *Handler) handleThemes(w http.ResponseWriter, r *http.Request, idStr str
 			return
 		}
 		if idStr != "" {
-			h.getTheme(w, r, idStr)
+			safeName, err := safeThemeName(idStr)
+			if err != nil {
+				badRequest(w, "Invalid theme name")
+				return
+			}
+			h.getTheme(w, r, safeName)
 			return
 		}
 		h.listThemes(w, r)
@@ -111,7 +116,9 @@ func (h *Handler) listThemes(w http.ResponseWriter, r *http.Request) {
 				DefaultColors    map[string]string `json:"default_colors"`
 				EnabledPageTypes string            `json:"enabled_page_types"`
 			}
-			json.Unmarshal([]byte(content), &tj)
+			if err := json.Unmarshal([]byte(content), &tj); err != nil {
+				fx.Flogln(os.Stderr, "Parsing stock theme.json for {}: {}", name, err)
+			}
 			if tj.Title != "" {
 				info.Title = tj.Title
 			}
@@ -201,7 +208,10 @@ func (h *Handler) getTheme(w http.ResponseWriter, r *http.Request, name string) 
 			return
 		}
 		var info themeInfo
-		json.Unmarshal([]byte(content), &info)
+		if err := json.Unmarshal([]byte(content), &info); err != nil {
+			serverError(w, err)
+			return
+		}
 		info.IsStock = true
 		writeJSON(w, http.StatusOK, map[string]any{"theme": info})
 		return

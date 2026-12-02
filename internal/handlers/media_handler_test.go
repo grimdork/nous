@@ -69,8 +69,8 @@ func TestGetMediaNonNumericID(t *testing.T) {
 	token := f.login(t)
 
 	w := f.request(t, "GET", "/_admin/api/media/abc?site_id="+itos(f.siteID), "", token)
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("expected 404, got %d: %s", w.Code, w.Body.String())
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
 	}
 }
 
@@ -97,4 +97,3 @@ func TestMediaFoldersList(t *testing.T) {
 		t.Fatal("expected at least 1 folder")
 	}
 }
-

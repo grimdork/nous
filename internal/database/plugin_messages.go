@@ -8,7 +8,7 @@ import (
 
 func (db *DB) CreatePluginMessage(msg *models.PluginMessage) (int64, error) {
 	var id int64
-	if db.Driver == "postgres" {
+	if db.Driver != "sqlite" {
 		err := db.QueryRowQ(
 			`INSERT INTO plugin_messages (site_id, plugin_id, page_id, from_name, from_email, subject, body, raw_data, sender_ip, recipient_user_id, status, created_at)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
@@ -69,14 +69,14 @@ func (db *DB) ListPluginMessages(siteID int64, pluginID, status string, recipien
 		}
 		msgs = append(msgs, m)
 	}
-	return msgs, nil
+	return msgs, rows.Err()
 }
 
-func (db *DB) GetPluginMessage(id int64) (*models.PluginMessage, error) {
+func (db *DB) GetPluginMessage(siteID, id int64) (*models.PluginMessage, error) {
 	var m models.PluginMessage
 	err := db.QueryRowQ(
 		`SELECT id, site_id, plugin_id, page_id, from_name, from_email, subject, body, raw_data, sender_ip, recipient_user_id, status, created_at
-		 FROM plugin_messages WHERE id = ?`, id,
+		 FROM plugin_messages WHERE id = ? AND site_id = ?`, id, siteID,
 	).Scan(&m.ID, &m.SiteID, &m.PluginID, &m.PageID,
 		&m.FromName, &m.FromEmail, &m.Subject, &m.Body,
 		&m.RawData, &m.SenderIP, &m.RecipientUserID, &m.Status, &m.CreatedAt)
@@ -86,12 +86,12 @@ func (db *DB) GetPluginMessage(id int64) (*models.PluginMessage, error) {
 	return &m, nil
 }
 
-func (db *DB) UpdatePluginMessageStatus(id int64, status string) error {
-	_, err := db.ExecQ(`UPDATE plugin_messages SET status = ? WHERE id = ?`, status, id)
+func (db *DB) UpdatePluginMessageStatus(siteID, id int64, status string) error {
+	_, err := db.ExecQ(`UPDATE plugin_messages SET status = ? WHERE id = ? AND site_id = ?`, status, id, siteID)
 	return err
 }
 
-func (db *DB) DeletePluginMessage(id int64) error {
-	_, err := db.ExecQ(`DELETE FROM plugin_messages WHERE id = ?`, id)
+func (db *DB) DeletePluginMessage(siteID, id int64) error {
+	_, err := db.ExecQ(`DELETE FROM plugin_messages WHERE id = ? AND site_id = ?`, id, siteID)
 	return err
 }

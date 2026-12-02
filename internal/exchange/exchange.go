@@ -106,7 +106,7 @@ func ExportToFile(db *database.DB, siteID int64, path string) error {
 	return enc.Encode(exp)
 }
 
-func ImportJSON(db *database.DB, path string, userID int64) error {
+func ImportJSON(db *database.DB, siteID int64, path string, userID int64) error {
 	f, err := os.Open(path)
 	if err != nil {
 		return fmt.Errorf("opening import file: %w", err)
@@ -118,11 +118,13 @@ func ImportJSON(db *database.DB, path string, userID int64) error {
 		return fmt.Errorf("decoding import: %w", err)
 	}
 
-	site, err := db.EnsureDefaultSite(exp.Site.Name, userID)
-	if err != nil {
-		return fmt.Errorf("ensuring site: %w", err)
+	if siteID <= 0 {
+		site, err := db.EnsureDefaultSite(exp.Site.Name, userID)
+		if err != nil {
+			return fmt.Errorf("ensuring site: %w", err)
+		}
+		siteID = site.ID
 	}
-	siteID := site.ID
 
 	for k, v := range exp.Settings {
 		if err := db.SetSetting(siteID, k, v); err != nil {

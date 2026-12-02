@@ -32,6 +32,18 @@ func (db *DB) GetTag(id int64) (*models.Tag, error) {
 	return t, nil
 }
 
+func (db *DB) GetTagForSite(siteID, id int64) (*models.Tag, error) {
+	t := &models.Tag{}
+	err := db.QueryRowQ(
+		`SELECT id, site_id, name, slug
+		 FROM tags WHERE id = ? AND site_id = ?`, id, siteID,
+	).Scan(&t.ID, &t.SiteID, &t.Name, &t.Slug)
+	if err != nil {
+		return nil, fmt.Errorf("getting tag: %w", err)
+	}
+	return t, nil
+}
+
 func (db *DB) ListTags(siteID int64) ([]models.Tag, error) {
 	rows, err := db.QueryQ(
 		`SELECT id, site_id, name, slug

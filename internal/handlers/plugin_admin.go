@@ -19,8 +19,7 @@ func (h *Handler) handlePluginInstall(w http.ResponseWriter, r *http.Request, us
 	if !requireEditor(w, user) {
 		return
 	}
-	if h.plugins == nil {
-		serverError(w, errNoPlugins())
+	if !h.requirePlugins(w) {
 		return
 	}
 
@@ -52,8 +51,7 @@ func (h *Handler) handlePluginUninstall(w http.ResponseWriter, r *http.Request, 
 	if !requireEditor(w, user) {
 		return
 	}
-	if h.plugins == nil {
-		serverError(w, errNoPlugins())
+	if !h.requirePlugins(w) {
 		return
 	}
 
@@ -73,8 +71,7 @@ func (h *Handler) handlePluginUpdate(w http.ResponseWriter, r *http.Request, idS
 	if !requireEditor(w, user) {
 		return
 	}
-	if h.plugins == nil {
-		serverError(w, errNoPlugins())
+	if !h.requirePlugins(w) {
 		return
 	}
 
@@ -116,8 +113,7 @@ func (h *Handler) handlePluginPackage(w http.ResponseWriter, r *http.Request, us
 	if !requireEditor(w, user) {
 		return
 	}
-	if h.plugins == nil {
-		serverError(w, errNoPlugins())
+	if !h.requirePlugins(w) {
 		return
 	}
 
@@ -213,8 +209,7 @@ func (h *Handler) handlePluginDisable(w http.ResponseWriter, r *http.Request, id
 	if !requireEditor(w, user) {
 		return
 	}
-	if h.plugins == nil {
-		serverError(w, errNoPlugins())
+	if !h.requirePlugins(w) {
 		return
 	}
 	if err := h.plugins.Disable(idStr); err != nil {
@@ -237,10 +232,17 @@ func (h *Handler) handlePluginEnable(w http.ResponseWriter, r *http.Request, idS
 	if !requireEditor(w, user) {
 		return
 	}
-	if h.plugins == nil {
-		serverError(w, errNoPlugins())
+	if !h.requirePlugins(w) {
 		return
 	}
 	h.plugins.Enable(idStr)
 	writeJSON(w, http.StatusOK, map[string]any{"status": "ok"})
+}
+
+func (h *Handler) requirePlugins(w http.ResponseWriter) bool {
+	if h.plugins == nil {
+		serverError(w, errNoPlugins())
+		return false
+	}
+	return true
 }

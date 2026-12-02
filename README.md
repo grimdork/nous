@@ -34,7 +34,7 @@ database backends, static site generation with live admin.
   Editor buttons, content filters, pre/post-publish triggers, admin tool
   pages, custom page types, sidebar widgets
 - **API key management:** Create and revoke API keys with secret-once display
-- **Import/Export:** Full JSON export/import of site content, plus WordPress
+- **Import/Export:** JSON export/import of site content, plus WordPress
   WXR import (pages, posts, categories, tags)
 - **Multi-site:** Domain-based site resolution, site switcher in admin panel,
   admin CRUD for sites
@@ -270,7 +270,7 @@ Plugins can import these modules using the `import()` builtin:
 ## Import / Export
 
 Import and export are available through the admin panel. The admin API
-supports full JSON site export/import (pages, categories, tags, settings,
+supports JSON site export/import (pages, categories, tags, settings,
 navbars, sidebars) and WordPress WXR import (pages, posts, categories,
 tags).
 

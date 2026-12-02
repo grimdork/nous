@@ -1,15 +1,15 @@
 package models
 
 type Gallery struct {
-	ID          int64     `json:"id"`
-	SiteID      int64     `json:"site_id"`
-	Title       string    `json:"title"`
-	Slug        string    `json:"slug"`
-	Description string    `json:"description"`
-	ThumbnailID *int64    `json:"thumbnail_id"`
-	CreatedAt   Timestamp `json:"created_at"`
-	UpdatedAt   Timestamp `json:"updated_at"`
-	CommentsEnabled bool    `json:"comments_enabled"`
+	ID              int64     `json:"id"`
+	SiteID          int64     `json:"site_id"`
+	Title           string    `json:"title"`
+	Slug            string    `json:"slug"`
+	Description     string    `json:"description"`
+	ThumbnailID     *int64    `json:"thumbnail_id"`
+	CreatedAt       Timestamp `json:"created_at"`
+	UpdatedAt       Timestamp `json:"updated_at"`
+	CommentsEnabled bool      `json:"comments_enabled"`
 }
 
 type GalleryCategory struct {

@@ -16,13 +16,20 @@ func (h *Handler) handleNavbars(w http.ResponseWriter, r *http.Request, idStr st
 	switch r.Method {
 	case "GET":
 		if idStr != "" {
-			id, _ := strconv.ParseInt(idStr, 10, 64)
+			id, ok := parseID(w, idStr)
+			if !ok {
+				return
+			}
 			nav, err := h.db.GetNavbar(siteID, id)
 			if err != nil {
 				notFound(w, "Navbar")
 				return
 			}
-			items, _ := h.db.ListNavbarItems(id)
+			items, err := h.db.ListNavbarItems(id)
+			if err != nil {
+				serverError(w, err)
+				return
+			}
 			writeJSON(w, http.StatusOK, map[string]any{"navbar": nav, "items": items})
 			return
 		}
@@ -90,7 +97,10 @@ func (h *Handler) handleNavbarItems(w http.ResponseWriter, r *http.Request, idSt
 	switch r.Method {
 	case "GET":
 		if idStr != "" {
-			id, _ := strconv.ParseInt(idStr, 10, 64)
+			id, ok := parseID(w, idStr)
+			if !ok {
+				return
+			}
 			item, err := h.db.GetNavbarItem(siteID, id)
 			if err != nil {
 				notFound(w, "Navbar item")

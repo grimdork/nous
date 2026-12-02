@@ -3,22 +3,9 @@ package publisher
 import (
 	"html/template"
 	"os"
-	"strings"
 
 	"github.com/grimdork/climate/fx"
 )
-
-func matchFooterType(typeFilter, pageType string) bool {
-	if typeFilter == "" {
-		return true
-	}
-	for _, t := range strings.Split(typeFilter, ",") {
-		if strings.TrimSpace(t) == pageType {
-			return true
-		}
-	}
-	return false
-}
 
 func (p *Publisher) loadFooter(siteID int64) (template.HTML, string) {
 	settings, err := p.db.GetAllSettings(siteID)

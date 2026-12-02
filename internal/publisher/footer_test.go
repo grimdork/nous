@@ -18,9 +18,9 @@ func TestMatchFooterType(t *testing.T) {
 		{"page,post", "blog", false},
 	}
 	for _, tc := range tests {
-		got := matchFooterType(tc.filter, tc.pageType)
+		got := matchPageTypeFilter(tc.filter, tc.pageType)
 		if got != tc.want {
-			t.Fatalf("matchFooterType(%q, %q) = %v, want %v", tc.filter, tc.pageType, got, tc.want)
+			t.Fatalf("matchPageTypeFilter(%q, %q) = %v, want %v", tc.filter, tc.pageType, got, tc.want)
 		}
 	}
 }

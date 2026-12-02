@@ -234,7 +234,7 @@ func (p *Publisher) PublishPage(page *models.Page) error {
 
 	footerHTML, footerFilter := p.loadFooter(siteID)
 	data["SiteFooter"] = footerHTML
-	data["ShowFooter"] = footerHTML != "" && matchFooterType(footerFilter, page.Type)
+	data["ShowFooter"] = footerHTML != "" && matchPageTypeFilter(footerFilter, page.Type)
 
 	atts, err := p.db.ListPageAttachments(page.ID)
 	if err != nil {

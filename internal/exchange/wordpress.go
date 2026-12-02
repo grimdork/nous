@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"html"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/grimdork/nous/internal/database"
@@ -63,7 +62,7 @@ type wxrItemCategory struct {
 	Value    string `xml:",chardata"`
 }
 
-func ImportWXR(db *database.DB, path string, userID int64) error {
+func ImportWXR(db *database.DB, siteID int64, path string, userID int64) error {
 	f, err := os.Open(path)
 	if err != nil {
 		return fmt.Errorf("opening WXR file: %w", err)
@@ -78,16 +77,18 @@ func ImportWXR(db *database.DB, path string, userID int64) error {
 		return fmt.Errorf("decoding WXR XML: %w", err)
 	}
 
-	siteName := rss.Channel.Title
-	if siteName == "" {
-		siteName = "Imported Site"
-	}
+	if siteID <= 0 {
+		siteName := rss.Channel.Title
+		if siteName == "" {
+			siteName = "Imported Site"
+		}
 
-	site, err := db.EnsureDefaultSite(siteName, userID)
-	if err != nil {
-		return fmt.Errorf("ensuring site: %w", err)
+		site, err := db.EnsureDefaultSite(siteName, userID)
+		if err != nil {
+			return fmt.Errorf("ensuring site: %w", err)
+		}
+		siteID = site.ID
 	}
-	siteID := site.ID
 
 	catMap := make(map[string]int64)
 	for _, wc := range rss.Channel.Categories {
@@ -155,7 +156,7 @@ func ImportWXR(db *database.DB, path string, userID int64) error {
 			if ic.Domain == "category" {
 				cSlug := ic.Nicename
 				if cSlug == "" {
-					cSlug = slugify(ic.Value)
+					cSlug = models.Slugify(ic.Value)
 				}
 				if id, ok := catMap[cSlug]; ok {
 					catIDs = append(catIDs, id)
@@ -171,7 +172,7 @@ func ImportWXR(db *database.DB, path string, userID int64) error {
 			if ic.Domain == "post_tag" {
 				tSlug := ic.Nicename
 				if tSlug == "" {
-					tSlug = slugify(ic.Value)
+					tSlug = models.Slugify(ic.Value)
 				}
 				if id, ok := tagMap[tSlug]; ok {
 					tagIDs = append(tagIDs, id)
@@ -224,20 +225,4 @@ func parseWXRDate(postDate, pubDate string) *models.Timestamp {
 		}
 	}
 	return nil
-}
-
-func slugify(s string) string {
-	var result strings.Builder
-	for _, c := range strings.ToLower(s) {
-		if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' {
-			result.WriteRune(c)
-		} else if c == ' ' || c == '/' || c == '.' || c == ':' {
-			result.WriteRune('-')
-		}
-	}
-	slug := strings.Trim(result.String(), "-")
-	for strings.Contains(slug, "--") {
-		slug = strings.ReplaceAll(slug, "--", "-")
-	}
-	return slug
 }

@@ -83,11 +83,12 @@ func (h *Handler) handleImport(w http.ResponseWriter, r *http.Request, user *mod
 	}
 
 	defer os.Remove(tmpPath)
+	siteID := h.getSiteID(r)
 	switch format {
 	case "nous-json":
-		err = exchange.ImportJSON(h.db, tmpPath, user.ID)
+		err = exchange.ImportJSON(h.db, siteID, tmpPath, user.ID)
 	case "wordpress":
-		err = exchange.ImportWXR(h.db, tmpPath, user.ID)
+		err = exchange.ImportWXR(h.db, siteID, tmpPath, user.ID)
 	default:
 		err = fmt.Errorf("unsupported format: %s", format)
 	}
